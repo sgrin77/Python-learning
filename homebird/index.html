@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Homebird party game</title>
-<meta name="claude:search" content="Homebird is a pass-around party guessing game for 2 to 8 people sharing one phone, tablet or laptop. One player secretly sees where a nest sits on a wire between two opposites and gives a clue; the others drag birds to where they think it is. It has an everyone-for-themselves mode and a two-team mode, and shows cartoon birds on a wire at sunset. Also known as a spectrum or clue-giving game.">
+<meta name="claude:search" content="Homebird is a pass-around party guessing game for 2 to 8 people sharing one phone, tablet or laptop. One player secretly sees where a nest sits on a wire between two opposites and gives a clue; the others drag birds to where they think it is. It has easy cards for young kids and trickier family cards, an everyone-for-themselves mode and a two-team mode, and shows cartoon birds on a wire at sunset. Also known as a spectrum or clue-giving game.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -14,8 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f4633a" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0b3b47" media="(prefers-color-scheme:dark)">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Grandstander:wght@700;800&display=swap">
 <style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:Grandstander;src:url(grandstander.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light dark;--st:env(safe-area-inset-top,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px));
 --sky1:light-dark(#f4633a,#0b3b47);--sky2:light-dark(#ffc27a,#1f7077);--sun:light-dark(#fff0b8,#f6efd2);
 --far:light-dark(#d9583f,#0d3f49);--mid:light-dark(#8f2f3c,#092f38);--near:light-dark(#4a1a2c,#061f27);--lit:#ffd66b;
@@ -97,7 +98,7 @@ Slow to learn|Learn it in a minute
 Monday feeling|Friday feeling
 Makes you sleepy|Wakes you right up
 Gets worse with age|Gets better with age
-Harmless fib|Outrageous lie
+Quiet as a mouse|Loud as a drum kit
 Easy to lose|Impossible to misplace
 Bad place to nap|Perfect place to nap
 Tiny inconvenience|Total disaster
@@ -111,10 +112,10 @@ Soft landing|Painful landing
 Better cold|Better piping hot
 Tidy|Absolute mess
 Awkward silence|Total racket
-Bad first date|Great first date
+Bad place for a picnic|Great place for a picnic
 Useless on a desert island|Lifesaver on a desert island
 Bad pizza topping|Perfect pizza topping
-Not scary|Sleep with the light on
+Not spooky at all|Super spooky
 Low effort costume|Prize winning costume
 Fits in a lunchbox|Fits in a stadium
 Everyday smell|Smell you never forget
@@ -123,15 +124,15 @@ Mildly annoying|Drives you up the wall
 Job for a robot|Job only a human can do
 Never on time|Always early
 Gentle animal|Fierce animal
-Bad excuse|Airtight excuse
-Sad song|Dance floor song
+Silly excuse|Brilliant excuse
+Lullaby|Dance party song
 Wrong for a wedding|Right for a wedding
 Fun for five minutes|Fun for a whole day
 Hard to spell|Easy to spell
 Bone dry|Soaking wet
 Would confuse an alien|Would make sense to an alien
 Bendy|Rock solid
-Villain behaviour|Hero behaviour
+A bit cheeky|Super kind
 Worst seat|Best seat
 Common dream|Bizarre dream
 Rainy day thing|Sunny day thing
@@ -142,7 +143,7 @@ Dull party guest|Legendary party guest
 Looks fake but is real|Looks real but is fake
 You need zero|You need hundreds
 Old fashioned|From the future
-Easy to forgive|Hard to forgive
+Hard to share|Easy to share
 Beginner cook|Master chef
 Small talk|Deep conversation
 Bad name for a dog|Great name for a dog
@@ -154,7 +155,48 @@ Crumbly|Sticky
 Rarely thanked|Always applauded
 Awful ice cream flavour|Heavenly ice cream flavour
 Over in a blink|Will this ever end
-Safe bet|Wild gamble`.split('\n').map(s=>s.split('|'));
+Plain old sock|Fanciest hat ever`.split('\n').map(s=>s.split('|'));
+const EASY=`Tiny|Gigantic
+Slow|Super fast
+Freezing cold|Boiling hot
+Quiet|Very loud
+Yucky|Yummy
+Soft|Hard
+Boring|Really fun
+Not scary|Very scary
+Light|Heavy
+Dry|Wet
+Stinky|Smells lovely
+Clean|Messy
+Cheap|Costs a lot
+Sour|Sweet
+Smooth|Bumpy
+Short|Tall
+Sleepy|Full of energy
+Easy|Really tricky
+Plain|Sparkly
+Near our house|Far, far away
+Not very silly|Very silly
+Bad pet|Best pet
+Lives on land|Lives in the sea
+Low down|High up
+For breakfast|For dinner
+For winter|For summer
+Dull colours|Bright colours
+Not cuddly|Very cuddly
+Happens every day|Hardly ever happens
+Terrible sandwich filling|Yummy sandwich filling
+Bad at hiding|Great at hiding
+Would sink|Would float
+Small surprise|Huge surprise
+Bad superpower|Best superpower
+Old|Brand new
+A little bit kind|Super kind
+Not bouncy|Very bouncy
+Crawls|Flies
+Bad for a rainy day|Great for a rainy day
+Grown-up thing|Kid thing`.split('\n').map(s=>s.split('|'));
+const IDEAS=['an animal','something you eat','a place you have been','something in this room','a game or a toy','something at school','the weather','a job people do','something in the kitchen','a sound','something with wheels','a thing you wear','something in the park','a holiday or party'];
 const COL=['#ffd23f','#3ec6c0','#ff8fab','#f7f3e8','#9ad14b','#6fb1ff','#ff9f45','#c9a27e'];
 const TEAM=[{n:'Finches',c:'#ffd23f'},{n:'Wrens',c:'#3ec6c0'}],BANDS=[[-19,-11,1],[-11,-4,3],[-4,4,5],[4,11,3],[11,19,1]];
 const NAMES=['Robin','Jay','Wren','Martin'],KEY='homebird-v1',MAX=8;
@@ -162,7 +204,7 @@ const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rnd=n=>Math.floor(Math.random()*n);
 const points=(x,t)=>{const d=Math.abs(x-t);return d<=4?5:d<=11?3:d<=19?1:0};
-let S={phase:'setup',mode:'flock',players:NAMES.map((n,i)=>({n,t:i%2})),sample:true,laps:2,goal:15,custom:'',seen:[]},quit=false;
+let S={phase:'setup',mode:'flock',players:NAMES.map((n,i)=>({n,t:i%2})),sample:true,laps:2,goal:15,deck:'easy',idea:'',custom:'',seen:[]},quit=false;
 
 // ---------- Rules ----------
 const teamOf=t=>S.players.map((p,i)=>i).filter(i=>S.players[i].t===t);
@@ -172,13 +214,13 @@ const guessers=()=>{const n=S.players.length;return Array.from({length:n-1},(_,i
 const name=i=>S.players[i].n.trim()||'Player '+(i+1);
 const colour=i=>S.mode==='teams'?TEAM[S.players[i].t].c:COL[i];
 const canStart=()=>S.mode==='flock'?S.players.length>1:[0,1].every(t=>teamOf(t).length>1);
-function deck(){return CARDS.concat(S.custom.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(c=>c.length===2&&c[0]&&c[1]))}
+function deck(){return(S.deck==="easy"?EASY:CARDS).concat(S.custom.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(c=>c.length===2&&c[0]&&c[1]))}
 function draw(){
   const all=deck();let left=all.filter(c=>!S.seen.includes(c.join('|')));
   if(!left.length){S.seen=[];left=all}
   S.card=left[rnd(left.length)];S.seen.push(S.card.join('|'));
 }
-function newTurn(){draw();S.target=5+rnd(91);S.clue='';S.birds=[];S.x=50;S.steal=null;S.phase='pass'}
+function newTurn(){draw();S.target=5+rnd(91);S.clue=S.idea='';S.birds=[];S.x=50;S.steal=null;S.phase='pass'}
 function start(){S.sample=false;S.turn=0;S.score=S.mode==='flock'?S.players.map(()=>0):[0,0];newTurn()}
 function settle(){
   S.gain=S.score.map(()=>0);
@@ -238,12 +280,16 @@ setup:()=>`<h2 tabindex="-1">Who is playing?</h2>
 <fieldset><legend>How do you want to play?</legend><div class="pick">
 <button data-a="mode" data-v="flock" aria-pressed="${S.mode==='flock'}">Every bird for itself<small>2 to 8 players, everyone guesses</small></button>
 <button data-a="mode" data-v="teams" aria-pressed="${S.mode==='teams'}">Two teams<small>4 to 8 players, rivals can steal points</small></button></div></fieldset>
+<fieldset><legend>Which cards?</legend><div class="pick">
+<button data-a="deck" data-v="easy" aria-pressed="${S.deck==='easy'}">Little birds<small>Short, simple words for younger kids</small></button>
+<button data-a="deck" data-v="family" aria-pressed="${S.deck==='family'}">Whole family<small>Sillier and trickier, for about 8 and up</small></button></div></fieldset>
 <fieldset><legend>${S.mode==='flock'?'Turns as clue giver, each':'Points to win'}</legend><div class="row" style="margin:0">${(S.mode==='flock'?[1,2,3]:[10,15,25]).map(v=>`<button data-a="len" data-v="${v}" aria-pressed="${(S.mode==='flock'?S.laps:S.goal)===v}">${v}</button>`).join('')}</div></fieldset>
 <div class="row">${btn('start','Start the game','go',canStart()?'':'disabled')}${canStart()?'':'<small class="n">Each team needs at least two players.</small>'}</div>
 <details><summary>How to play</summary><ol>
+<li>Too young to read? Team up with a grown-up, who can whisper the two signs.</li>
 <li>The clue giver takes the device and secretly sees the nest on a wire between two opposites.</li>
 <li>They say or type one clue that belongs at that exact spot. No numbers, and none of the words on the signs.</li>
-<li>Everyone else drags a bird to where the clue points. Argue as loudly as you like.</li>
+<li>Everyone else drags a bird to where the clue points. Talk it over together.</li>
 <li>Landing on the nest scores 5, close by scores 3, in the area scores 1.</li>
 <li>Every bird for itself: the clue giver earns the average of everyone's points, so good clues pay.</li>
 <li>Two teams: your team shares one bird. If it misses the nest itself, rivals who called the correct side get 2.</li></ol></details>
@@ -254,14 +300,14 @@ pass:()=>`<h2 tabindex="-1">Pass to ${esc(name(spotter()))}</h2>
 peek:()=>`<h2 tabindex="-1">Your eyes only</h2>
 <p>Think of something that sits right where the nest is, between these two signs. No numbers, and none of the words on the signs.</p>
 <label class="t" for="clue">Your clue (or just say it out loud)</label><input id="clue" maxlength="60" autocomplete="off" value="${esc(S.clue)}">
-<div class="row">${btn('hide','Hide the nest','go')}${btn('swap','Different card')}</div>`,
+<div class="row">${btn('hide','Hide the nest','go')}${btn('idea',S.idea?'Another idea':'Help me think')}${btn('swap','Different card')}</div>${S.idea?`<p role="status" style="margin-top:16px"><b>Try ${S.idea}.</b> Which one belongs where the nest is?</p>`:''}`,
 guess:()=>{const g=guessers()[S.birds.length];return`${clue()}<h2 tabindex="-1" ${S.clue.trim()?'style="font-size:24px"':''}>${S.mode==='teams'?TEAM[side()].n+', land your bird':esc(name(g))+', land your bird'}</h2>
 <p>Drag the bird along the wire, or use the arrow keys. ${esc(name(spotter()))} must keep a straight face.</p>
 <div class="row">${btn('land','Land here','go')}${S.birds.length?btn('undo','Undo last bird'):''}</div>`},
 steal:()=>`${clue()}<h2 tabindex="-1">${TEAM[1-side()].n}, which way is the nest?</h2>
 <p>Call the correct side for 2 points. If their bird is on the nest itself, you get nothing.</p>
 <div class="row">${btn('left','Left of the bird','go')}${btn('right','Right of the bird','go')}${btn('undo','Move the bird again')}</div>`,
-reveal:()=>{const best=Math.max(...S.birds.map(b=>points(b.x,S.target)));return`${clue()}<h2 tabindex="-1">${{5:'Home to roost!',3:'So close!',1:'Same neighbourhood',0:'Lost in the clouds'}[best]}</h2>
+reveal:()=>{const best=Math.max(...S.birds.map(b=>points(b.x,S.target)));return`${clue()}<h2 tabindex="-1">${{5:'Home to roost!',3:'So close!',1:'Nice flying!',0:'Good try! What a tricky one'}[best]}</h2>
 ${board(true)}<div class="row">${btn('next',isLast()?'See who won':'Next round','go')}</div>`},
 end:()=>{const w=winners();return`<h2 tabindex="-1">${esc(list(w.map(i=>S.mode==='teams'?'The '+TEAM[i].n:name(i))))} ${w.length>1?'share the nest':S.mode==='teams'?'win':'wins'}!</h2>
 ${board()}<div class="row">${btn('start','Play again','go')}${btn('setup','Change players')}</div>`}
@@ -278,7 +324,9 @@ const ACT={
   mode(b){S.mode=b.dataset.v;render();$(`[data-v=${S.mode}]`).focus()},
   len(b){S[S.mode==='flock'?'laps':'goal']=+b.dataset.v;render();$(`[data-a=len][data-v="${b.dataset.v}"]`).focus()},
   start,peek(){S.phase='peek'},hide(){S.phase='guess'},
-  swap(){draw();S.clue=''},
+  swap(){draw();S.clue=S.idea=''},
+  idea(){let n;do n=IDEAS[rnd(IDEAS.length)];while(n===S.idea);S.idea=n},
+  deck(b){S.deck=b.dataset.v;render();$(`[data-v=${S.deck}]`).focus()},
   land(){S.birds.push({p:S.mode==='flock'?guessers()[S.birds.length]:-1,x:S.x});if(S.mode==='teams')S.phase='steal';else if(S.birds.length===guessers().length)settle();else S.x=50},
   undo(){S.x=S.birds.pop().x;S.phase='guess'},
   left(){S.steal='left';settle()},right(){S.steal='right';settle()},
@@ -286,7 +334,7 @@ const ACT={
   setup(){S.phase='setup'},
   quit(){if(quit){quit=false;S.phase='setup'}else{quit=true;const b=$('#quit');b.textContent='Tap again to quit';setTimeout(()=>{quit=false;const q=$('#quit');if(q)q.textContent='Quit game'},3000);return}}
 };
-const QUIET=['add','drop','team','mode','len'];
+const QUIET=['add','drop','team','mode','len','deck'];
 let busy=0;
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
