@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Homebird party game</title>
+<meta name="claude:search" content="Homebird is a pass-around party guessing game for 2 to 8 people sharing one phone, tablet or laptop. One player secretly sees where a nest sits on a wire between two opposites and gives a clue; the others drag birds to where they think it is. It has an everyone-for-themselves mode and a two-team mode, and shows cartoon birds on a wire at sunset. Also known as a spectrum or clue-giving game.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Homebird">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f4633a" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0b3b47" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Grandstander:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--st:env(safe-area-inset-top,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px));
+--sky1:light-dark(#f4633a,#0b3b47);--sky2:light-dark(#ffc27a,#1f7077);--sun:light-dark(#fff0b8,#f6efd2);
+--far:light-dark(#d9583f,#0d3f49);--mid:light-dark(#8f2f3c,#092f38);--near:light-dark(#4a1a2c,#061f27);--lit:#ffd66b;
+--bg:light-dark(#fff6e6,#061f27);--ink:light-dark(#35121f,#fdf0da);--soft:light-dark(#75495a,#b5cbc9);
+--line:light-dark(#e3cdb8,#2a4f57);--field:light-dark(#fff,#0d313b);--go:light-dark(#b8321a,#ffb35c);--goink:light-dark(#fff,#35121f);--wire:light-dark(#35121f,#02141a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.board,.num,.clue{font-family:Grandstander,"Comic Sans MS",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+#app{min-height:100%;display:flex;flex-direction:column}
+#stage{position:relative;height:calc(clamp(290px,50vh,500px) + var(--st));overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 85%);user-select:none;-webkit-user-select:none}
+#stage.live{touch-action:none;cursor:grab}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.top{position:absolute;z-index:6;inset:calc(12px + var(--st)) var(--sr) auto var(--sl);min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#35121f}
+.top h1{font-size:26px;color:light-dark(#35121f,#fdf0da)}
+.top button{background:#fff6e6;color:#35121f;border:0;padding:0 14px}
+.board{position:absolute;z-index:3;top:calc(68px + var(--st));width:42%;max-width:330px;background:#fff6e6;color:#35121f;border-radius:10px;padding:11px 12px 9px;font-size:clamp(17px,3vw,27px);box-shadow:0 5px 0 #0003}
+.board.l{left:var(--sl)}.board.r{right:var(--sr);text-align:right}
+.at{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
+.bird{width:clamp(50px,8vw,74px);z-index:4;margin-top:3px}
+.bird svg,.nest svg{display:block;width:100%;overflow:visible}
+.bird.now{z-index:5;width:clamp(64px,10vw,92px);pointer-events:auto;border-radius:20px}
+.bird.now:focus-visible{outline:3px solid #fff6e6;outline-offset:3px}
+.nest{width:clamp(66px,10vw,98px);z-index:3;margin-top:9px}
+.flag{position:absolute;z-index:2;height:23%;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%);display:grid;align-items:end;justify-items:center;padding-bottom:clamp(16px,2.4vw,28px);color:#35121f;font-size:clamp(17px,3vw,28px)}
+.pop{animation:pop .5s .35s backwards cubic-bezier(.3,1.6,.5,1)}.drop{animation:drop .4s backwards}
+@keyframes pop{from{opacity:0;scale:.2}}@keyframes drop{from{opacity:0;clip-path:polygon(0 0,100% 0,100% 0,50% 0,0 0)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#panel{width:100%;max-width:820px;margin:auto;padding:24px var(--sr) calc(36px + env(safe-area-inset-bottom,0px)) var(--sl);flex:1}
+#panel h2{font-size:clamp(28px,5vw,42px);outline:0}
+#panel p{margin:8px 0 16px;max-width:62ch}
+.clue{font-size:clamp(30px,6vw,50px);overflow-wrap:anywhere;margin-bottom:6px}
+button,input,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:44px;border-radius:12px;border:2px solid var(--line);background:none;padding:0 18px;font-weight:700;cursor:pointer}
+button.go{background:var(--go);color:var(--goink);border-color:var(--go);min-height:54px;font-size:18px;padding:0 26px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+input,textarea{background:var(--field);border:2px solid var(--line);border-radius:12px;padding:9px 12px;width:100%;min-height:46px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+fieldset{border:0;padding:0;margin:20px 0 0}legend,label.t{font-weight:700;padding:0;margin-bottom:8px;display:block}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.pick button{text-align:left;padding:10px 14px}.pick small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+[aria-pressed=true]{border-color:var(--go);background:var(--field);box-shadow:inset 0 0 0 1px var(--go)}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px}
+.who div{display:flex;gap:8px;align-items:center}.who i,.score i{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--soft)}
+.who button{padding:0 12px;flex:none}
+small.n{color:var(--soft);font-size:14px}
+.score{list-style:none;margin:18px 0 0;padding:0}
+.score li{display:grid;grid-template-columns:18px minmax(0,1fr) auto 3.2em;gap:12px;align-items:center;padding:9px 0;border-top:2px solid var(--line)}
+.score b{overflow-wrap:anywhere}.score .num{font-size:26px;text-align:right}
+details{margin-top:22px;border-top:2px solid var(--line);padding-top:6px}summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+details li{margin:6px 0;max-width:62ch}
+</style>
+</head>
+<body>
+<div id="app">
+<section id="stage" aria-label="The wire"></section>
+<main id="panel"></main>
+</div>
+<script>
+{
+// ---------- Cards: [left end, right end] ----------
+const CARDS=`Quick errand|Epic quest
+Snack|Full meal
+Pocket sized|Needs a crane
+Whisper it|Shout it
+Lasts a second|Lasts forever
+Easy to draw|Impossible to draw
+Would survive a week in the woods|Would not last an hour
+Best alone|Best in a crowd
+Boring superpower|Amazing superpower
+Terrible pet|Dream pet
+Fine to eat with your hands|Cutlery required
+Smells awful|Smells wonderful
+Grandparents love it|Toddlers love it
+Free|Costs a fortune
+Slow to learn|Learn it in a minute
+Monday feeling|Friday feeling
+Makes you sleepy|Wakes you right up
+Gets worse with age|Gets better with age
+Harmless fib|Outrageous lie
+Easy to lose|Impossible to misplace
+Bad place to nap|Perfect place to nap
+Tiny inconvenience|Total disaster
+Belongs in a museum|Belongs in the bin
+Weekday breakfast|Birthday breakfast
+Would lose a race to a snail|Could outrun a cheetah
+Needs no instructions|Needs a thick manual
+Weird hobby|Everyone does it
+Terrible gift|Unforgettable gift
+Soft landing|Painful landing
+Better cold|Better piping hot
+Tidy|Absolute mess
+Awkward silence|Total racket
+Bad first date|Great first date
+Useless on a desert island|Lifesaver on a desert island
+Bad pizza topping|Perfect pizza topping
+Not scary|Sleep with the light on
+Low effort costume|Prize winning costume
+Fits in a lunchbox|Fits in a stadium
+Everyday smell|Smell you never forget
+Boring school subject|Best school subject
+Mildly annoying|Drives you up the wall
+Job for a robot|Job only a human can do
+Never on time|Always early
+Gentle animal|Fierce animal
+Bad excuse|Airtight excuse
+Sad song|Dance floor song
+Wrong for a wedding|Right for a wedding
+Fun for five minutes|Fun for a whole day
+Hard to spell|Easy to spell
+Bone dry|Soaking wet
+Would confuse an alien|Would make sense to an alien
+Bendy|Rock solid
+Villain behaviour|Hero behaviour
+Worst seat|Best seat
+Common dream|Bizarre dream
+Rainy day thing|Sunny day thing
+Barely a sport|Definitely a sport
+Barely a sandwich|Definitely a sandwich
+Keep it secret|Tell the whole world
+Dull party guest|Legendary party guest
+Looks fake but is real|Looks real but is fake
+You need zero|You need hundreds
+Old fashioned|From the future
+Easy to forgive|Hard to forgive
+Beginner cook|Master chef
+Small talk|Deep conversation
+Bad name for a dog|Great name for a dog
+Never seen in a city|On every city street
+Sensible purchase|Ridiculous purchase
+Light as a feather|Heavy as a whale
+Relaxing holiday|Exhausting holiday
+Crumbly|Sticky
+Rarely thanked|Always applauded
+Awful ice cream flavour|Heavenly ice cream flavour
+Over in a blink|Will this ever end
+Safe bet|Wild gamble`.split('\n').map(s=>s.split('|'));
+const COL=['#ffd23f','#3ec6c0','#ff8fab','#f7f3e8','#9ad14b','#6fb1ff','#ff9f45','#c9a27e'];
+const TEAM=[{n:'Finches',c:'#ffd23f'},{n:'Wrens',c:'#3ec6c0'}],BANDS=[[-19,-11,1],[-11,-4,3],[-4,4,5],[4,11,3],[11,19,1]];
+const NAMES=['Robin','Jay','Wren','Martin'],KEY='homebird-v1',MAX=8;
+const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rnd=n=>Math.floor(Math.random()*n);
+const points=(x,t)=>{const d=Math.abs(x-t);return d<=4?5:d<=11?3:d<=19?1:0};
+let S={phase:'setup',mode:'flock',players:NAMES.map((n,i)=>({n,t:i%2})),sample:true,laps:2,goal:15,custom:'',seen:[]},quit=false;
+
+// ---------- Rules ----------
+const teamOf=t=>S.players.map((p,i)=>i).filter(i=>S.players[i].t===t);
+const side=()=>S.turn%2;
+const spotter=()=>{if(S.mode==='flock')return S.turn%S.players.length;const m=teamOf(side());return m[(S.turn>>1)%m.length]};
+const guessers=()=>{const n=S.players.length;return Array.from({length:n-1},(_,i)=>(spotter()+1+i)%n)};
+const name=i=>S.players[i].n.trim()||'Player '+(i+1);
+const colour=i=>S.mode==='teams'?TEAM[S.players[i].t].c:COL[i];
+const canStart=()=>S.mode==='flock'?S.players.length>1:[0,1].every(t=>teamOf(t).length>1);
+function deck(){return CARDS.concat(S.custom.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(c=>c.length===2&&c[0]&&c[1]))}
+function draw(){
+  const all=deck();let left=all.filter(c=>!S.seen.includes(c.join('|')));
+  if(!left.length){S.seen=[];left=all}
+  S.card=left[rnd(left.length)];S.seen.push(S.card.join('|'));
+}
+function newTurn(){draw();S.target=5+rnd(91);S.clue='';S.birds=[];S.x=50;S.steal=null;S.phase='pass'}
+function start(){S.sample=false;S.turn=0;S.score=S.mode==='flock'?S.players.map(()=>0):[0,0];newTurn()}
+function settle(){
+  S.gain=S.score.map(()=>0);
+  if(S.mode==='flock'){
+    S.birds.forEach(b=>S.gain[b.p]=points(b.x,S.target));
+    S.gain[spotter()]=Math.round(S.birds.reduce((a,b)=>a+points(b.x,S.target),0)/S.birds.length);
+  }else{
+    const b=S.birds[0],p=points(b.x,S.target);S.gain[side()]=p;
+    if(p<5&&S.steal===(S.target<b.x?'left':'right'))S.gain[1-side()]=2;
+  }
+  S.score=S.score.map((v,i)=>v+S.gain[i]);S.phase='reveal';
+}
+const isLast=()=>S.mode==='flock'?S.turn+1>=S.players.length*S.laps:side()===1&&Math.max(...S.score)>=S.goal&&S.score[0]!==S.score[1];
+
+// ---------- Drawing ----------
+const left=x=>9+x*.82,topAt=x=>{const t=x/100;return 65+32*t*(1-t)};
+const bird=(c,l)=>`<svg viewBox="0 0 80 78" aria-hidden="true"><path d="M34 62v14M45 62v14" stroke="#35121f" stroke-width="3.5" stroke-linecap="round"/><path d="M20 46 1 57l3-13 18-13z" fill="${c}"/><path d="M20 46 1 57l1-6 19-10z" fill="#35121f" opacity=".28"/><path d="M13 42C13 17 34 5 52 8c16 3 21 17 17 31-4 17-17 27-31 27C23 66 13 56 13 42z" fill="${c}"/><path d="M14 49c10 9 34 10 53-4-5 13-16 21-29 21-13 0-22-7-24-17z" fill="#35121f" opacity=".16"/><path d="M46 9c1-6 5-8 9-8-2 3-1 6 1 9z" fill="${c}"/><path d="m69 23 11 5-11 6z" fill="#f4633a"/><path d="m69 29 11-1-11 6z" fill="#a93018"/><circle cx="56" cy="24" r="6.5" fill="#fff"/><circle cx="58" cy="24" r="3.4" fill="#35121f"/><circle cx="59.300" cy="22.500" r="1.200" fill="#fff"/><text x="35" y="50" text-anchor="middle" font-family="Grandstander,sans-serif" font-weight="800" font-size="25" fill="#35121f">${esc(l)}</text></svg>`;
+const NEST=`<svg viewBox="0 0 100 50" aria-hidden="true"><ellipse cx="38" cy="17" rx="10" ry="13" fill="#d8f3ee"/><ellipse cx="60" cy="17" rx="10" ry="13" fill="#fff6e6"/><path d="M4 18c14 7 78 7 92 0 0 20-20 31-46 31S4 38 4 18z" fill="#9a5a2c"/><path d="M12 33c22 9 54 9 76 0-8 11-22 16-38 16S20 44 12 33z" fill="#6d3a1c"/><path d="M1 15l30 12M99 14 66 28M10 25l34 13M91 27 56 40M26 21l50 4" stroke="#d99a55" stroke-width="3" stroke-linecap="round"/></svg>`;
+const home=(x,y,w,h,f)=>`<path d="M${x-12} ${y}l${w/2+12}-${h*.55} ${w/2+12} ${h*.55}z" style="fill:var(--near)"/><rect x="${x}" y="${y}" width="${w}" height="${h+90}" style="fill:var(--${f})"/><path d="M${x+w*.6} ${y}h${w*.4}v${h+90}h-${w*.4}z" fill="#000" opacity=".16"/><rect x="${x+w*.18}" y="${y+22}" width="24" height="30" rx="3" fill="#ffd66b"/><path d="M${x+w*.18+12} ${y+22}v30" stroke="#35121f" stroke-width="3"/>`;
+const SCENE=`<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="600" cy="330" r="210" style="fill:var(--sun)" opacity=".25"/><circle cx="600" cy="330" r="145" style="fill:var(--sun)"/><path d="M0 400C160 320 300 350 430 410S740 330 880 380s220-30 320-10v230H0z" style="fill:var(--far)"/><path d="M0 480c170-60 330-50 500 0s460 10 700-40v160H0z" style="fill:var(--mid)"/>${home(330,500,90,60,'mid')}${home(455,520,120,75,'far')}${home(700,510,100,70,'mid')}${home(840,530,120,70,'far')}<path d="M0 565c300-30 800-25 1200 0v35H0z" style="fill:var(--near)"/></svg>
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 100V59h2v41zM90 100V59h2v41zM5.500 62h7v1.800h-7zM87.500 62h7v1.800h-7z" style="fill:var(--wire)"/><path d="M0 60Q5 66 9 65Q50 81 91 65Q96 66 100 60" fill="none" style="stroke:var(--wire)" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>`;
+const at=(x,cls,html,extra='')=>`<div class="at ${cls}" style="left:${left(x)}%;top:${topAt(x)}%" ${extra}>${html}</div>`;
+const ini=i=>[...name(i)][0].toUpperCase();
+function nest(){
+  return BANDS.map(([a,b,n],i)=>{const l=Math.max(0,S.target+a),r=Math.min(100,S.target+b);if(r<=l)return'';
+    return`<div class="flag num drop" style="left:${left(l)}%;width:${(r-l)*.82}%;top:${topAt((l+r)/2)}%;background:${n===5?'#ffd23f':n===3?'#fff6e6':'#ffb08a'};animation-delay:${Math.abs(i-2)*.12}s">${r-l>4?n:''}</div>`}).join('')+at(S.target,'nest pop',NEST);
+}
+const placed=()=>S.birds.map(b=>at(b.x,'bird',S.mode==='teams'?bird(TEAM[side()].c,TEAM[side()].n[0]):bird(colour(b.p),ini(b.p)))).join('');
+function drawStage(){
+  const p=S.phase,play=['peek','guess','steal','reveal'].includes(p);
+  let h=SCENE+`<div class="top"><h1>Homebird</h1>${p==='setup'?'':`<button id="quit" data-a="quit">${quit?'Tap again to quit':'Quit game'}</button>`}</div>`;
+  if(play)h+=`<div class="board l">${esc(S.card[0])}</div><div class="board r">${esc(S.card[1])}</div>`;
+  if(p==='peek'||p==='reveal')h+=nest();
+  if(play)h+=placed();
+  if(p==='setup')h+=S.players.map((q,i)=>at((i+.5)*100/S.players.length,'bird',bird(colour(i),ini(i)))).join('');
+  if(p==='pass')h+=at(50,'bird now',bird(colour(spotter()),ini(spotter())));
+  if(p==='end')h+=at(50,'nest',NEST)+winners().slice(0,4).map((w,i,a)=>at(50+(i-(a.length-1)/2)*16,'bird now',S.mode==='teams'?bird(TEAM[w].c,TEAM[w].n[0]):bird(colour(w),ini(w)))).join('');
+  if(p==='guess'){const g=S.mode==='teams'?null:guessers()[S.birds.length];
+    h+=at(S.x,'bird now',g===null?bird(TEAM[side()].c,TEAM[side()].n[0]):bird(colour(g),ini(g)),`id="cur" role="slider" tabindex="0" aria-label="Bird position from ${esc(S.card[0])} to ${esc(S.card[1])}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.x)}"`)}
+  stage.className=p==='guess'?'live':'';stage.innerHTML=h;
+}
+const winners=()=>{const m=Math.max(...S.score);return S.score.map((v,i)=>i).filter(i=>S.score[i]===m)};
+function board(gain){
+  const L=S.score.map((v,i)=>({v,i,n:S.mode==='teams'?TEAM[i].n:name(i),c:S.mode==='teams'?TEAM[i].c:COL[i]})).sort((a,b)=>b.v-a.v);
+  return`<ul class="score">${L.map(o=>`<li><i style="background:${o.c}"></i><b>${esc(o.n)}</b><span>${gain?'+'+S.gain[o.i]+' this round':''}</span><span class="num">${o.v}</span></li>`).join('')}</ul>`;
+}
+const list=a=>a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const btn=(a,t,c='',x='')=>`<button id="b-${a}" data-a="${a}" class="${c}" ${x}>${t}</button>`;
+const clue=()=>S.clue.trim()?`<div class="clue">${esc(S.clue.trim())}</div>`:'';
+// Only useful at the game's own address, before it has been installed.
+const INSTALL=window.top===window&&location.protocol==='https:'&&!navigator.standalone&&!matchMedia('(display-mode:standalone)').matches?'<details><summary>Put it on your home screen</summary><p>iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and choose Install app or Add to Home screen. After that it opens full screen and works offline.</p></details>':'';
+const V={
+setup:()=>`<h2 tabindex="-1">Who is playing?</h2>
+<p>One of you sees where the nest is hidden and gives a clue. Everyone else lands a bird as close as they can.</p>
+<div class="who">${S.players.map((p,i)=>`<div><i style="background:${colour(i)}"></i><input id="p${i}" data-p="${i}" maxlength="16" aria-label="Player ${i+1} name" value="${esc(p.n)}" autocomplete="off">${S.mode==='teams'?`<button data-a="team" data-i="${i}" aria-label="Switch ${esc(name(i))} to the other team">${TEAM[p.t].n}</button>`:''}<button data-a="drop" data-i="${i}" aria-label="Remove ${esc(name(i))}" ${S.players.length<3?'disabled':''}>Remove</button></div>`).join('')}</div>
+<div class="row">${btn('add','Add a player','',S.players.length>=MAX?'disabled':'')}${S.sample?'<small class="n">Sample names: type over them.</small>':''}</div>
+<fieldset><legend>How do you want to play?</legend><div class="pick">
+<button data-a="mode" data-v="flock" aria-pressed="${S.mode==='flock'}">Every bird for itself<small>2 to 8 players, everyone guesses</small></button>
+<button data-a="mode" data-v="teams" aria-pressed="${S.mode==='teams'}">Two teams<small>4 to 8 players, rivals can steal points</small></button></div></fieldset>
+<fieldset><legend>${S.mode==='flock'?'Turns as clue giver, each':'Points to win'}</legend><div class="row" style="margin:0">${(S.mode==='flock'?[1,2,3]:[10,15,25]).map(v=>`<button data-a="len" data-v="${v}" aria-pressed="${(S.mode==='flock'?S.laps:S.goal)===v}">${v}</button>`).join('')}</div></fieldset>
+<div class="row">${btn('start','Start the game','go',canStart()?'':'disabled')}${canStart()?'':'<small class="n">Each team needs at least two players.</small>'}</div>
+<details><summary>How to play</summary><ol>
+<li>The clue giver takes the device and secretly sees the nest on a wire between two opposites.</li>
+<li>They say or type one clue that belongs at that exact spot. No numbers, and none of the words on the signs.</li>
+<li>Everyone else drags a bird to where the clue points. Argue as loudly as you like.</li>
+<li>Landing on the nest scores 5, close by scores 3, in the area scores 1.</li>
+<li>Every bird for itself: the clue giver earns the average of everyone's points, so good clues pay.</li>
+<li>Two teams: your team shares one bird. If it misses the nest itself, rivals who called the correct side get 2.</li></ol></details>
+<details><summary>Add your own cards</summary><label class="t" for="custom">One card per line, with a | between the two ends</label><textarea id="custom" rows="4" placeholder="Dad's cooking | Restaurant food">${esc(S.custom)}</textarea></details>${INSTALL}`,
+pass:()=>`<h2 tabindex="-1">Pass to ${esc(name(spotter()))}</h2>
+<p>${S.mode==='flock'?`Round ${S.turn+1} of ${S.players.length*S.laps}.`:`${TEAM[side()].n}' turn.`} ${esc(name(spotter()))} gives the clue. Everyone else, look away.</p>
+<div class="row">${btn('peek',`I'm ${esc(name(spotter()))}, show the nest`,'go')}</div>${S.turn?board():''}`,
+peek:()=>`<h2 tabindex="-1">Your eyes only</h2>
+<p>Think of something that sits right where the nest is, between these two signs. No numbers, and none of the words on the signs.</p>
+<label class="t" for="clue">Your clue (or just say it out loud)</label><input id="clue" maxlength="60" autocomplete="off" value="${esc(S.clue)}">
+<div class="row">${btn('hide','Hide the nest','go')}${btn('swap','Different card')}</div>`,
+guess:()=>{const g=guessers()[S.birds.length];return`${clue()}<h2 tabindex="-1" ${S.clue.trim()?'style="font-size:24px"':''}>${S.mode==='teams'?TEAM[side()].n+', land your bird':esc(name(g))+', land your bird'}</h2>
+<p>Drag the bird along the wire, or use the arrow keys. ${esc(name(spotter()))} must keep a straight face.</p>
+<div class="row">${btn('land','Land here','go')}${S.birds.length?btn('undo','Undo last bird'):''}</div>`},
+steal:()=>`${clue()}<h2 tabindex="-1">${TEAM[1-side()].n}, which way is the nest?</h2>
+<p>Call the correct side for 2 points. If their bird is on the nest itself, you get nothing.</p>
+<div class="row">${btn('left','Left of the bird','go')}${btn('right','Right of the bird','go')}${btn('undo','Move the bird again')}</div>`,
+reveal:()=>{const best=Math.max(...S.birds.map(b=>points(b.x,S.target)));return`${clue()}<h2 tabindex="-1">${{5:'Home to roost!',3:'So close!',1:'Same neighbourhood',0:'Lost in the clouds'}[best]}</h2>
+${board(true)}<div class="row">${btn('next',isLast()?'See who won':'Next round','go')}</div>`},
+end:()=>{const w=winners();return`<h2 tabindex="-1">${esc(list(w.map(i=>S.mode==='teams'?'The '+TEAM[i].n:name(i))))} ${w.length>1?'share the nest':S.mode==='teams'?'win':'wins'}!</h2>
+${board()}<div class="row">${btn('start','Play again','go')}${btn('setup','Change players')}</div>`}
+};
+
+// ---------- Saving, so a reload does not end the game ----------
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function render(focus){drawStage();panel.innerHTML=V[S.phase]();save();if(focus){scrollTo(0,0);panel.querySelector('h2').focus({preventScroll:true})}}
+
+const ACT={
+  add(){const t=teamOf(0).length>teamOf(1).length?1:0;S.players.push({n:'Player '+(S.players.length+1),t});render();const e=$('#p'+(S.players.length-1));e.focus();e.select()},
+  drop(b){S.players.splice(+b.dataset.i,1);render()},
+  team(b){S.players[b.dataset.i].t^=1;render();$(`[data-a=team][data-i="${b.dataset.i}"]`).focus()},
+  mode(b){S.mode=b.dataset.v;render();$(`[data-v=${S.mode}]`).focus()},
+  len(b){S[S.mode==='flock'?'laps':'goal']=+b.dataset.v;render();$(`[data-a=len][data-v="${b.dataset.v}"]`).focus()},
+  start,peek(){S.phase='peek'},hide(){S.phase='guess'},
+  swap(){draw();S.clue=''},
+  land(){S.birds.push({p:S.mode==='flock'?guessers()[S.birds.length]:-1,x:S.x});if(S.mode==='teams')S.phase='steal';else if(S.birds.length===guessers().length)settle();else S.x=50},
+  undo(){S.x=S.birds.pop().x;S.phase='guess'},
+  left(){S.steal='left';settle()},right(){S.steal='right';settle()},
+  next(){if(isLast())S.phase='end';else{S.turn++;newTurn()}},
+  setup(){S.phase='setup'},
+  quit(){if(quit){quit=false;S.phase='setup'}else{quit=true;const b=$('#quit');b.textContent='Tap again to quit';setTimeout(()=>{quit=false;const q=$('#quit');if(q)q.textContent='Quit game'},3000);return}}
+};
+const QUIET=['add','drop','team','mode','len'];
+let busy=0;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a,phase=S.phase,quiet=QUIET.includes(a);
+  // A double tap must not fall through onto the next screen's button.
+  if(!quiet&&a!=='quit'&&performance.now()-busy<350)return;
+  const wasQuit=quit;ACT[a](b);
+  if(quiet||(a==='quit'&&!wasQuit))return;
+  busy=performance.now();render(true);
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.p){S.players[t.dataset.p].n=t.value;S.sample=false;drawStage()}
+  if(t.id==='clue')S.clue=t.value;if(t.id==='custom')S.custom=t.value;save()});
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='clue'&&e.key==='Enter'&&!e.isComposing)$('#b-hide').click();
+  if(e.target.id==='cur'){const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-10,PageUp:10}[e.key];
+    const x=e.key==='Home'?0:e.key==='End'?100:d?S.x+d:null;if(x!==null){e.preventDefault();move(x)}
+    if(e.key==='Enter')$('#b-land').click()}});
+function move(x){S.x=Math.min(100,Math.max(0,x));const c=$('#cur');c.style.left=left(S.x)+'%';c.style.top=topAt(S.x)+'%';c.setAttribute('aria-valuenow',Math.round(S.x));save()}
+let drag=null;
+const where=e=>{const r=stage.getBoundingClientRect();return((e.clientX-r.left)/r.width*100-9)/.82};
+stage.addEventListener('pointerdown',e=>{if(S.phase!=='guess'||e.target.closest('button'))return;drag=e.pointerId;stage.setPointerCapture(drag);move(where(e))});
+stage.addEventListener('pointermove',e=>{if(e.pointerId===drag&&S.phase==='guess')move(where(e))});
+for(const t of['pointerup','pointercancel'])stage.addEventListener(t,()=>drag=null);
+
+function boot(d){
+  let s=d&&d.phase?d:null;
+  if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(s&&V[s.phase]&&Array.isArray(s.players))S={...S,...s};
+  if(S.phase==='peek')S.phase='pass'; // never reopen on the secret
+  render();
+}
+if('serviceWorker'in navigator&&window.top===window&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+}
+</script>
+</body>
+</html>
