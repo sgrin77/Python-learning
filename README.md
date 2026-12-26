@@ -91,6 +91,19 @@ js/app.js          Main app glue
 js/parent.js       Parent dashboard glue
 ```
 
+## Family game: Homebird
+
+`homebird/` is a separate pass-around party game for 2 to 8 people on one
+device. One player sees where a nest is hidden between two opposites and gives
+a clue; everyone else drags a bird to where they think it is.
+
+It is an installable web app with no build step. On an iPhone or iPad, open the
+hosted `homebird/` address in Safari, tap Share, then **Add to Home Screen**.
+It then opens full screen and works offline (after one visit online). To add
+cards for everyone, edit `EASY` (younger
+kids) or `CARDS` (whole family) at the top of the script in
+`homebird/index.html`.
+
 ## Adding more lessons
 
 Open `js/lessons.js` and append a new object to the `LESSONS` array:
