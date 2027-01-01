@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Parent dashboard · Lucas's Python Game Lab</title>
+  <title>Parent dashboard · Python Game Lab</title>
   <link rel="stylesheet" href="css/styles.css" />
   <script type="module" src="js/parent.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo">📊</span><h1>Parent dashboard</h1></div>
-    <nav class="topnav"><a class="nav-btn" href="index.html">See the lessons</a></nav>
+    <nav class="topnav"><a id="see-lessons" class="nav-btn" href="index.html">See the lessons</a></nav>
     <button id="btn-logout">Log out</button>
   </header>
 
@@ -20,8 +20,13 @@
     </p>
 
     <div id="dashboard" hidden>
+      <nav id="kid-tabs" class="row" aria-label="Choose a child">
+        <button class="nav-btn" data-kid="lucas">Lucas</button>
+        <button class="nav-btn" data-kid="ethan">Ethan</button>
+      </nav>
+
       <section class="card">
-        <h2>This week</h2>
+        <h2><span class="kid-name"></span>'s week</h2>
         <p class="big-stat"><span id="days-this-week">0</span> / <span id="goal-display">3</span> days</p>
         <div class="progress-bar"><div id="week-bar" class="progress-fill"></div></div>
         <p id="week-status"></p>
@@ -52,10 +57,13 @@
       </section>
 
       <form id="settings-form" class="card">
-        <h2>Goal and weekly email</h2>
+        <h2>Goals and weekly email</h2>
         <p id="email-status"></p>
-        <label>Days of coding per week
-          <input id="weekly-goal" type="number" min="1" max="7" required />
+        <label>Lucas: days of coding per week
+          <input id="goal-lucas" type="number" min="1" max="7" required />
+        </label>
+        <label>Ethan: days of coding per week
+          <input id="goal-ethan" type="number" min="1" max="7" required />
         </label>
         <label>Your email address
           <input id="parent-email" type="email" autocomplete="email" />
@@ -80,17 +88,17 @@
       </form>
 
       <form id="password-form" class="card">
-        <h2>Change Lucas's password</h2>
+        <h2>Change <span class="kid-name"></span>'s password</h2>
         <label>New password
-          <input id="lucas-password" type="password" minlength="8" autocomplete="off" required />
+          <input id="kid-password" type="password" minlength="8" autocomplete="off" required />
         </label>
         <button>Change password</button>
         <p class="form-message" role="status"></p>
       </form>
 
       <form id="reset-form" class="card danger">
-        <h2>Reset progress</h2>
-        <p>Erases Lucas's session history and finished lessons on every device.</p>
+        <h2>Reset <span class="kid-name"></span>'s progress</h2>
+        <p>Erases <span class="kid-name"></span>'s session history and finished lessons on every device.</p>
         <button>Reset all progress</button>
         <p class="form-message" role="status"></p>
       </form>

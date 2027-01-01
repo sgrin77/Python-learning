@@ -65,8 +65,9 @@ test("bad data is dropped", () => {
 test("summary covers only the requested week", () => {
   const text = buildSummary({
     state: state(session("2026-12-28"), session("2027-01-04")),
-    goal: 3, lessons: [{ id: "loops", title: "Loops" }], monday: "2026-12-28", today: "2027-01-03",
+    name: "Ethan", goal: 3, lessons: [{ id: "loops", title: "Loops" }], monday: "2026-12-28", today: "2027-01-03",
   });
+  assert.match(text, /^Ethan: week of 2026-12-28/);
   assert.match(text, /1 of 3 days/);
   assert.match(text, /2026-12-28: Loops \(10 min\)/);
   assert.doesNotMatch(text, /2027-01-04:/);

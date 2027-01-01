@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { addDays, buildSummary, cleanState } from "../../js/progress.js";
+import { KIDS, addDays, buildSummary, cleanState } from "../../js/progress.js";
 import { LESSONS } from "../../js/lessons.js";
 
 const COOKIE = "lab_session";
@@ -80,6 +80,7 @@ export function sessionCookie(auth, user) {
 
 export const clearCookie = () => cookie("", 0);
 
+// role is "parent", "kid", or nothing for any login.
 export async function requireUser(req, role) {
   const raw = req.headers.get("cookie")?.match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`))?.[1];
   const auth = await read("auth");
@@ -90,34 +91,48 @@ export async function requireUser(req, role) {
     Number(expires) > Date.now() &&
     safeEqual(signature, sign(auth, user, expires));
   if (!valid) throw new HttpError(401, "Please log in.");
-  if (role && user !== role) throw new HttpError(403, "Not allowed for this login.");
+  if (role && (user === "parent") !== (role === "parent")) throw new HttpError(403, "Not allowed for this login.");
   return user;
 }
 
-export const loadProgress = async () => cleanState(await read("progress"));
+export const progressKey = (kid) => `progress-${kid}`;
 
-export const loadSettings = async () => ({
-  weeklyGoal: 3,
-  parentEmail: "",
-  resendKey: "",
-  ...(await read("settings")),
+export const loadProgress = async (kid) => cleanState(await read(progressKey(kid)));
+
+export function checkKid(kid) {
+  if (typeof kid !== "string" || !Object.hasOwn(KIDS, kid)) throw new HttpError(400, "Unknown child.");
+  return kid;
+}
+
+export async function loadSettings() {
+  const saved = (await read("settings")) ?? {};
+  const goals = Object.fromEntries(Object.keys(KIDS).map((kid) => [kid, saved.goals?.[kid] ?? 3]));
+  return { parentEmail: "", resendKey: "", ...saved, goals };
+}
+
+export const parentSettings = ({ goals, parentEmail, resendKey }) => ({
+  goals,
+  parentEmail,
+  emailReady: Boolean(parentEmail && resendKey),
 });
-
-export const publicSettings = ({ weeklyGoal, parentEmail, resendKey }, user) =>
-  user === "parent" ? { weeklyGoal, parentEmail, emailReady: Boolean(parentEmail && resendKey) } : { weeklyGoal };
 
 export async function sendSummary(monday) {
   const settings = await loadSettings();
   if (!settings.parentEmail || !settings.resendKey) {
     throw new HttpError(400, "Add your email address and Resend key first.");
   }
-  const text = buildSummary({
-    state: await loadProgress(),
-    goal: settings.weeklyGoal,
-    lessons: LESSONS,
-    monday,
-    today: addDays(monday, 6),
-  });
+  const summaries = await Promise.all(
+    Object.entries(KIDS).map(async ([kid, name]) =>
+      buildSummary({
+        name,
+        state: await loadProgress(kid),
+        goal: settings.goals[kid],
+        lessons: LESSONS,
+        monday,
+        today: addDays(monday, 6),
+      })
+    )
+  );
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -127,8 +142,8 @@ export async function sendSummary(monday) {
     body: JSON.stringify({
       from: "Python Game Lab <onboarding@resend.dev>",
       to: [settings.parentEmail],
-      subject: `Lucas's coding week (${monday})`,
-      text,
+      subject: `Coding update: ${Object.values(KIDS).join(" and ")} (week of ${monday})`,
+      text: summaries.join("\n\n"),
     }),
   });
   if (!res.ok) {

@@ -1,58 +1,70 @@
-import { cleanState, mergeStates, weekStart } from "../../js/progress.js";
+import { KIDS, cleanState, mergeStates, weekStart } from "../../js/progress.js";
 import {
-  HttpError, body, clearCookie, handler, hashPassword, json, loadProgress, loadSettings,
-  publicSettings, read, requireUser, sendSummary, write,
+  HttpError, body, checkKid, clearCookie, handler, hashPassword, json, loadProgress, loadSettings,
+  parentSettings, progressKey, read, requireUser, sendSummary, write,
 } from "../lib/server.js";
 
 const routes = {
   "GET /api/progress": async (req) => {
     const user = await requireUser(req);
-    const [state, settings] = await Promise.all([loadProgress(), loadSettings()]);
-    return json({ user, state, settings: publicSettings(settings, user) });
+    const settings = await loadSettings();
+    if (user !== "parent") {
+      return json({ user, state: await loadProgress(user), goal: settings.goals[user] });
+    }
+    const kids = await Promise.all(
+      Object.keys(KIDS).map(async (kid) => [kid, await loadProgress(kid)])
+    );
+    return json({ user, kids: Object.fromEntries(kids), settings: parentSettings(settings) });
   },
 
   "POST /api/sync": async (req) => {
-    const user = await requireUser(req, "lucas");
-    const incoming = { ...cleanState(await body(req)), resetAt: 0 };
-    const state = mergeStates(await loadProgress(), incoming);
-    await write("progress", state);
-    return json({ user, state, settings: publicSettings(await loadSettings(), user) });
+    const user = await requireUser(req);
+    const data = await body(req);
+    // A tab left open by one child must not save into the login that replaced it.
+    if (user === "parent" || data.user !== user) throw new HttpError(409, "Someone else is logged in now.");
+    const incoming = { ...cleanState(data.state), resetAt: 0 };
+    const state = mergeStates(await loadProgress(user), incoming);
+    await write(progressKey(user), state);
+    return json({ state, goal: (await loadSettings()).goals[user] });
   },
 
   "POST /api/settings": async (req) => {
-    const user = await requireUser(req, "parent");
-    const { weeklyGoal, parentEmail, resendKey } = await body(req);
+    await requireUser(req, "parent");
+    const { goals, parentEmail, resendKey } = await body(req);
     const settings = await loadSettings();
-    if (!Number.isInteger(weeklyGoal) || weeklyGoal < 1 || weeklyGoal > 7) {
-      throw new HttpError(400, "The weekly goal must be 1 to 7 days.");
+    for (const kid of Object.keys(KIDS)) {
+      const goal = goals?.[kid];
+      if (!Number.isInteger(goal) || goal < 1 || goal > 7) {
+        throw new HttpError(400, "Weekly goals must be 1 to 7 days.");
+      }
+      settings.goals[kid] = goal;
     }
     if (typeof parentEmail !== "string" || (parentEmail && !/^[^\s@]+@[^\s@]+$/.test(parentEmail))) {
       throw new HttpError(400, "That email address doesn't look right.");
     }
-    settings.weeklyGoal = weeklyGoal;
     settings.parentEmail = parentEmail;
     if (resendKey) {
       if (!/^re_\w+$/.test(resendKey)) throw new HttpError(400, "Resend keys start with re_");
       settings.resendKey = resendKey;
     }
     await write("settings", settings);
-    return json({ settings: publicSettings(settings, user) });
+    return json({ settings: parentSettings(settings) });
   },
 
   "POST /api/password": async (req) => {
     await requireUser(req, "parent");
-    const { password } = await body(req);
+    const { kid, password } = await body(req);
     const auth = await read("auth");
-    auth.users.lucas = hashPassword(password);
+    auth.users[checkKid(kid)] = hashPassword(password);
     await write("auth", auth);
     return json({ ok: true });
   },
 
   "POST /api/reset": async (req) => {
     await requireUser(req, "parent");
-    await body(req);
-    const state = mergeStates(await loadProgress(), { ...cleanState({}), resetAt: Date.now() });
-    await write("progress", state);
+    const kid = checkKid((await body(req)).kid);
+    const state = mergeStates(await loadProgress(kid), { ...cleanState({}), resetAt: Date.now() });
+    await write(progressKey(kid), state);
     return json({ state });
   },
 

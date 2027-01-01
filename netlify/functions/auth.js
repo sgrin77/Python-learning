@@ -1,22 +1,24 @@
 import { randomBytes } from "node:crypto";
+import { KIDS } from "../../js/progress.js";
 import {
   HttpError, body, checkPassword, handler, hashPassword, json, read, safeEqual, sessionCookie, write,
 } from "../lib/server.js";
 
-async function setup({ code, parentPassword, lucasPassword }) {
+async function setup({ code, passwords }) {
   const expected = process.env.SETUP_CODE;
   const existing = await read("auth");
   // A new SETUP_CODE in Netlify allows setup to run again if the parent password is lost.
   const used = existing && checkPassword(expected ?? "", existing.usedCode);
   if (!expected || used) throw new HttpError(400, "Setup is already finished.");
   if (!safeEqual(code ?? "", expected)) throw new HttpError(400, "That setup code isn't right.");
-  if (parentPassword === lucasPassword) {
+  const names = ["parent", ...Object.keys(KIDS)];
+  if (new Set(names.map((n) => passwords?.[n])).size < names.length) {
     throw new HttpError(400, "Use a different password for each person.");
   }
   const auth = {
     secret: randomBytes(32).toString("hex"),
     usedCode: hashPassword(expected),
-    users: { parent: hashPassword(parentPassword), lucas: hashPassword(lucasPassword) },
+    users: Object.fromEntries(names.map((n) => [n, hashPassword(passwords[n])])),
   };
   await write("auth", auth);
   return json({ user: "parent" }, 200, { "set-cookie": sessionCookie(auth, "parent") });

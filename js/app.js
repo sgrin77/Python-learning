@@ -1,14 +1,14 @@
-import { LESSONS } from "./lessons.js";
-import { daysInWeek, goalWeeks, totalMinutes } from "./progress.js";
+import { LESSONS as ALL_LESSONS } from "./lessons.js";
+import { KIDS, daysInWeek, goalWeeks, totalMinutes } from "./progress.js";
 import { renderCalendar } from "./calendar.js";
 import * as Tracker from "./tracker.js";
 import * as Runner from "./runner.js";
 import { post } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
-const LAST_LESSON = "lucas-python-last-lesson";
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+let LESSONS = ALL_LESSONS;
 let current = 0;
 let running = false;
 let saveTimer = null;
@@ -32,7 +32,7 @@ function openLesson(index) {
   Runner.stop();
   current = Math.max(0, Math.min(LESSONS.length - 1, index));
   const lesson = LESSONS[current];
-  localStorage.setItem(LAST_LESSON, lesson.id);
+  Tracker.setLastLesson(lesson.id);
   Tracker.openLesson(lesson.id);
 
   $("lesson-content").innerHTML =
@@ -164,17 +164,37 @@ $("btn-logout").addEventListener("click", async () => {
     alert("Your latest work hasn't synced yet. Connect to the internet, then log out.");
     return;
   }
+  Tracker.forgetUser();
   await post("logout");
   location.href = "login.html";
 });
 
 addEventListener("pagehide", keepCode);
 
-const mode = await Tracker.init((status) => ($("save-status").textContent = STATUS[status]));
+// The lessons use Lucas's name in their examples; swap in whoever is logged in.
+function personalize(name) {
+  document.title = $("title").textContent = `${name}'s Python Game Lab`;
+  LESSONS = ALL_LESSONS.map((lesson) =>
+    Object.fromEntries(
+      Object.entries(lesson).map(([key, value]) => [
+        key,
+        typeof value === "string" ? value.replaceAll("Lucas", name) : value,
+      ])
+    )
+  );
+}
+
+const asked = new URLSearchParams(location.search).get("kid");
+const mode = await Tracker.init(
+  (status) => ($("save-status").textContent = STATUS[status]),
+  Object.hasOwn(KIDS, asked) ? asked : Object.keys(KIDS)[0]
+);
 if (mode) {
+  const name = KIDS[Tracker.getUser()];
+  if (name) personalize(name);
   $("btn-logout").hidden = mode === "local";
   $("nav-parent").hidden = mode !== "preview";
-  const last = LESSONS.findIndex((l) => l.id === localStorage.getItem(LAST_LESSON));
+  const last = LESSONS.findIndex((l) => l.id === Tracker.getLastLesson());
   openLesson(Math.max(0, last));
   renderProgress();
   document.body.classList.add("ready");

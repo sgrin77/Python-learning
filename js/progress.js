@@ -6,6 +6,8 @@
 //   resetAt:   ts of the last parent reset
 // }
 
+export const KIDS = { lucas: "Lucas", ethan: "Ethan" };
+
 const MAX_CODE = 20_000;
 const MAX_SESSIONS = 5_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -124,7 +126,7 @@ export function goalWeeks(state, goal, today = dateKey()) {
 export const totalMinutes = (sessions) =>
   Math.round(sessions.reduce((sum, s) => sum + s.minutes, 0));
 
-export function buildSummary({ state, goal, lessons, monday, today = dateKey() }) {
+export function buildSummary({ name, state, goal, lessons, monday, today = dateKey() }) {
   const sunday = addDays(monday, 6);
   const week = state.sessions.filter((s) => s.date >= monday && s.date <= sunday);
   const days = daysInWeek(state, monday);
@@ -141,15 +143,14 @@ export function buildSummary({ state, goal, lessons, monday, today = dateKey() }
       : `${days} of ${goal} days`;
 
   return [
-    `Lucas's Python Game Lab`,
-    `Week of ${monday} to ${sunday}`,
+    `${name}: week of ${monday} to ${sunday}`,
     ``,
     status,
     `Time coding this week: ${totalMinutes(week)} min`,
     `Weeks in a row on goal: ${weeks}`,
     `Lessons finished: ${Object.keys(state.completed).length} of ${lessons.length}`,
     ``,
-    `What Lucas worked on:`,
+    `What ${name} worked on:`,
     ...(lines.length ? lines : ["  Nothing recorded this week."]),
     ``,
   ].join("\n");

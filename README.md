@@ -1,11 +1,12 @@
-# Lucas's Python Game Lab
+# Python Game Lab
 
-A website where Lucas learns Python by making small games. Python runs in the
+A website where Lucas and Ethan learn Python by making small games. Python runs in the
 browser with [Pyodide](https://pyodide.org), so there is nothing to install.
 
 - 15 lessons, from `print()` to an animated bouncing ball
-- Separate logins: `lucas` opens the lessons, `parent` opens the dashboard
-- Progress and code follow Lucas to any device
+- Separate logins: `lucas` and `ethan` open their own lessons, `parent` opens the
+  dashboard
+- Progress and code follow each child to any device
 - A weekly email to the parent
 
 ## Hosting
@@ -17,7 +18,7 @@ sync or email: progress then stays in that one browser.
 ### First-time setup
 
 1. Set a `SETUP_CODE` environment variable on the Netlify site and deploy.
-2. Open `/login.html`, enter the code, and choose both passwords. The code
+2. Open `/login.html`, enter the code, and choose the passwords. The code
    stops working after that.
 3. For weekly emails, add your email address and a [Resend](https://resend.com)
    API key in the parent dashboard. Resend's free sender only delivers to the
@@ -28,7 +29,8 @@ Forgot the parent password? Change `SETUP_CODE` in Netlify, redeploy, and open
 
 ## How tracking works
 
-- A day counts once Lucas runs code on it. The default goal is 3 days a week.
+- A day counts once the child runs code on it. The default goal is 3 days a week,
+  set separately for each child.
 - Weeks run Monday to Sunday.
 - Coding time only counts while the page is open and being used.
 - The weekly email goes out Mondays at 13:00 UTC and covers the week before.

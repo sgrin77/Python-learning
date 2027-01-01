@@ -31,8 +31,11 @@ onSubmit("login-form", () =>
 onSubmit("setup-form", () =>
   post("setup", {
     code: $("setup-code").value.trim(),
-    parentPassword: $("setup-parent").value,
-    lucasPassword: $("setup-lucas").value,
+    passwords: {
+      parent: $("setup-parent").value,
+      lucas: $("setup-lucas").value,
+      ethan: $("setup-ethan").value,
+    },
   })
 );
 

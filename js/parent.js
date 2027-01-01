@@ -1,23 +1,29 @@
 import { LESSONS } from "./lessons.js";
 import {
-  buildSummary, cleanState, dateKey, daysInWeek, goalWeeks, totalMinutes, weekStart,
+  KIDS, buildSummary, cleanState, dateKey, daysInWeek, goalWeeks, totalMinutes, weekStart,
 } from "./progress.js";
 import { renderCalendar } from "./calendar.js";
 import { post } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
-let state = cleanState(null);
+let kids = {};
+let kid = Object.keys(KIDS)[0];
 let settings = null;
 
 function renderProgress() {
-  const goal = settings.weeklyGoal;
+  const state = kids[kid];
+  const name = KIDS[kid];
+  const goal = settings.goals[kid];
+  for (const tab of $("kid-tabs").children) tab.classList.toggle("active", tab.dataset.kid === kid);
+  for (const el of document.querySelectorAll(".kid-name")) el.textContent = name;
+  $("see-lessons").href = `index.html?kid=${kid}`;
   const days = daysInWeek(state);
   const { sessions } = state;
   $("goal-display").textContent = goal;
   $("days-this-week").textContent = days;
   $("week-bar").style.width = `${Math.min(100, (days / goal) * 100)}%`;
   $("week-status").textContent =
-    days >= goal ? "🎉 Lucas hit the weekly goal!" : `${goal - days} more to reach the goal.`;
+    days >= goal ? `🎉 ${name} hit the weekly goal!` : `${goal - days} more to reach the goal.`;
   $("goal-weeks").textContent = goalWeeks(state, goal);
   $("lessons-done").textContent = Object.keys(state.completed).length;
   $("lessons-total").textContent = LESSONS.length;
@@ -36,14 +42,18 @@ function renderProgress() {
     })
   );
   $("log-empty").hidden = sessions.length > 0;
-  $("summary-preview").textContent = buildSummary({
-    state, goal, lessons: LESSONS, monday: weekStart(),
-  });
+  $("summary-preview").textContent = Object.entries(KIDS)
+    .map(([id, kidName]) =>
+      buildSummary({
+        name: kidName, state: kids[id], goal: settings.goals[id], lessons: LESSONS, monday: weekStart(),
+      })
+    )
+    .join("\n\n");
 }
 
 function renderSettings() {
   $("parent-email").value = settings.parentEmail;
-  $("weekly-goal").value = settings.weeklyGoal;
+  for (const id of Object.keys(KIDS)) $(`goal-${id}`).value = settings.goals[id];
   $("resend-key").value = "";
   $("email-status").textContent = settings.emailReady
     ? "✅ Weekly emails are on. They arrive every Monday morning."
@@ -71,7 +81,7 @@ function onSubmit(formId, action) {
 
 onSubmit("settings-form", async () => {
   const reply = await post("settings", {
-    weeklyGoal: Number($("weekly-goal").value),
+    goals: Object.fromEntries(Object.keys(KIDS).map((id) => [id, Number($(`goal-${id}`).value)])),
     parentEmail: $("parent-email").value.trim(),
     resendKey: $("resend-key").value.trim(),
   });
@@ -87,16 +97,26 @@ onSubmit("send-form", async () => {
 });
 
 onSubmit("password-form", async (form) => {
-  await post("password", { password: $("lucas-password").value });
+  await post("password", { kid, password: $("kid-password").value });
   form.reset();
-  return "Changed. Lucas needs to log in again with the new password.";
+  return `Changed. ${KIDS[kid]} needs to log in again with the new password.`;
 });
 
 onSubmit("reset-form", async () => {
-  if (!confirm("Erase Lucas's session history and finished lessons? This can't be undone.")) return "";
-  state = cleanState((await post("reset")).state);
+  if (!confirm(`Erase ${KIDS[kid]}'s session history and finished lessons? This can't be undone.`)) return "";
+  kids[kid] = cleanState((await post("reset", { kid })).state);
   renderProgress();
-  return "Progress erased. Lucas's saved code was kept.";
+  return `Progress erased. ${KIDS[kid]}'s saved code was kept.`;
+});
+
+$("kid-tabs").addEventListener("click", (e) => {
+  if (!e.target.dataset.kid) return;
+  kid = e.target.dataset.kid;
+  for (const id of ["password-form", "reset-form"]) {
+    $(id).reset();
+    $(id).querySelector(".form-message").textContent = "";
+  }
+  renderProgress();
 });
 
 $("btn-logout").addEventListener("click", async () => {
@@ -114,7 +134,7 @@ if (res?.status === 401) {
   if (data.user !== "parent") {
     location.href = "index.html";
   } else {
-    state = cleanState(data.state);
+    kids = Object.fromEntries(Object.keys(KIDS).map((id) => [id, cleanState(data.kids[id])]));
     settings = data.settings;
     renderSettings();
     renderProgress();

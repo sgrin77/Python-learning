@@ -1,15 +1,16 @@
-// Keeps Lucas's progress in this browser and, when logged in, syncs it to the server.
+// Keeps one child's progress in this browser and, when logged in, syncs it to the server.
 import { cleanState, dateKey, mergeStates } from "./progress.js";
 
-const KEY = "lucas-python-progress-v2";
+const LAST_USER = "python-lab-user";
 const IDLE_MS = 2 * 60_000;
 const TICK_MS = 15_000;
 const SYNC_MS = 2_500;
 
-// "cloud": Lucas is logged in. "local": hosted without the server (e.g. GitHub Pages).
+// "cloud": a child is logged in. "local": hosted without the server (e.g. GitHub Pages).
 // "preview": the parent is looking around, so nothing is recorded.
 let mode = "local";
-let settings = { weeklyGoal: 3 };
+let user = "local";
+let goal = 3;
 let state = cleanState(null);
 let onStatus = () => {};
 let syncTimer = null;
@@ -17,9 +18,12 @@ let pendingMs = 0;
 let lastActive = Date.now();
 let activeLesson = null;
 
+// Keyed by user so brothers sharing a browser never mix.
+const storageKey = (name) => `python-lab-${user}-${name}`;
+
 function loadLocal() {
   try {
-    return cleanState(JSON.parse(localStorage.getItem(KEY)));
+    return cleanState(JSON.parse(localStorage.getItem(storageKey("progress"))));
   } catch {
     return cleanState(null);
   }
@@ -28,7 +32,7 @@ function loadLocal() {
 function save() {
   if (mode === "preview") return;
   state = mergeStates(state, loadLocal());
-  localStorage.setItem(KEY, JSON.stringify(state));
+  localStorage.setItem(storageKey("progress"), JSON.stringify(state));
   if (mode === "cloud") {
     onStatus("saving");
     clearTimeout(syncTimer);
@@ -43,18 +47,22 @@ export async function sync({ keepalive = false } = {}) {
     const res = await fetch("/api/sync", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(state),
+      body: JSON.stringify({ user, state }),
       keepalive,
     });
     if (res.status === 401) {
       location.href = "login.html";
       return false;
     }
+    if (res.status === 409) {
+      location.reload();
+      return false;
+    }
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     state = mergeStates(state, cleanState(data.state));
-    settings = data.settings;
-    localStorage.setItem(KEY, JSON.stringify(state));
+    goal = data.goal;
+    localStorage.setItem(storageKey("progress"), JSON.stringify(state));
     onStatus("saved");
     return true;
   } catch {
@@ -63,13 +71,14 @@ export async function sync({ keepalive = false } = {}) {
   }
 }
 
-export async function init(statusCallback) {
+export async function init(statusCallback, previewKid) {
   onStatus = statusCallback;
   let res = null;
   try {
     res = await fetch("/api/progress");
   } catch {
-    mode = "cloud";
+    user = localStorage.getItem(LAST_USER) ?? user;
+    if (user !== "local") mode = "cloud";
   }
   if (res?.status === 401) {
     location.href = "login.html";
@@ -77,11 +86,20 @@ export async function init(statusCallback) {
   }
   if (res?.ok) {
     const data = await res.json();
-    settings = data.settings;
-    mode = data.user === "parent" ? "preview" : "cloud";
-    if (mode === "preview") state = cleanState(data.state);
+    if (data.user === "parent") {
+      mode = "preview";
+      user = previewKid;
+      state = cleanState(data.kids[user]);
+      goal = data.settings.goals[user];
+    } else {
+      mode = "cloud";
+      user = data.user;
+      goal = data.goal;
+      localStorage.setItem(LAST_USER, user);
+    }
   } else if (res && res.status !== 404) {
-    mode = "cloud";
+    user = localStorage.getItem(LAST_USER) ?? user;
+    if (user !== "local") mode = "cloud";
   }
   if (mode !== "preview") state = loadLocal();
   if (mode === "cloud") await sync();
@@ -145,5 +163,9 @@ export function saveCode(lessonId, text) {
 
 export const getCode = (lessonId) => state.code[lessonId]?.text;
 export const getState = () => state;
-export const getGoal = () => settings.weeklyGoal;
-export const getMode = () => mode;
+export const getGoal = () => goal;
+export const getUser = () => user;
+export const forgetUser = () => localStorage.removeItem(LAST_USER);
+
+export const getLastLesson = () => localStorage.getItem(storageKey("lesson"));
+export const setLastLesson = (id) => localStorage.setItem(storageKey("lesson"), id);
