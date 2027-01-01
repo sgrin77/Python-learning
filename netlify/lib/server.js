@@ -51,12 +51,16 @@ export function safeEqual(a, b) {
   return timingSafeEqual(digest(a), digest(b));
 }
 
+export function hashSecret(secret) {
+  const salt = randomBytes(16).toString("hex");
+  return { salt, hash: scryptSync(secret, salt, 32).toString("hex") };
+}
+
 export function hashPassword(password) {
   if (typeof password !== "string" || password.length < 8 || password.length > 200) {
     throw new HttpError(400, "Passwords need at least 8 characters.");
   }
-  const salt = randomBytes(16).toString("hex");
-  return { salt, hash: scryptSync(password, salt, 32).toString("hex") };
+  return hashSecret(password);
 }
 
 export const checkPassword = (password, account) =>

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { KIDS } from "../../js/progress.js";
 import {
-  HttpError, body, checkPassword, handler, hashPassword, json, read, safeEqual, sessionCookie, write,
+  HttpError, body, checkPassword, handler, hashPassword, hashSecret, json, read, safeEqual, sessionCookie, write,
 } from "../lib/server.js";
 
 async function setup({ code, passwords }) {
@@ -17,7 +17,7 @@ async function setup({ code, passwords }) {
   }
   const auth = {
     secret: randomBytes(32).toString("hex"),
-    usedCode: hashPassword(expected),
+    usedCode: hashSecret(expected),
     users: Object.fromEntries(names.map((n) => [n, hashPassword(passwords[n])])),
   };
   await write("auth", auth);
