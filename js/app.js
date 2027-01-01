@@ -1,259 +1,182 @@
-// Main app logic — wires up lessons, editor, run button, navigation, progress UI.
-(() => {
-  const els = {
-    lessonIndex: document.getElementById("lesson-index"),
-    lessonContent: document.getElementById("lesson-content"),
-    editor: document.getElementById("editor"),
-    output: document.getElementById("output"),
-    canvasWrap: document.getElementById("canvas-wrap"),
-    canvas: document.getElementById("game-canvas"),
-    btnRun: document.getElementById("btn-run"),
-    btnReset: document.getElementById("btn-reset"),
-    btnClear: document.getElementById("btn-clear"),
-    btnPrev: document.getElementById("btn-prev"),
-    btnNext: document.getElementById("btn-next"),
-    btnComplete: document.getElementById("btn-complete"),
-    streakCount: document.getElementById("streak-count"),
-    streakCount2: document.getElementById("streak-count-2"),
-    sessionsThisWeek: document.getElementById("sessions-this-week"),
-    weekBar: document.getElementById("week-bar"),
-    weekMessage: document.getElementById("week-message"),
-    lessonsDone: document.getElementById("lessons-done"),
-    lessonsTotal: document.getElementById("lessons-total"),
-    totalTime: document.getElementById("total-time"),
-    calendar: document.getElementById("calendar"),
-    sessionLog: document.getElementById("session-log"),
-    navLearn: document.getElementById("nav-learn"),
-    navProgress: document.getElementById("nav-progress"),
-    viewLearn: document.getElementById("view-learn"),
-    viewProgress: document.getElementById("view-progress"),
-  };
+import { LESSONS } from "./lessons.js";
+import { daysInWeek, goalWeeks, totalMinutes } from "./progress.js";
+import { renderCalendar } from "./calendar.js";
+import * as Tracker from "./tracker.js";
+import * as Runner from "./runner.js";
+import { post } from "./api.js";
 
-  const STATE = { current: 0 };
-  const LS_LAST = "lucas-python-last-lesson";
-  const codeKey = (id) => `lucas-python-code-${id}`;
+const $ = (id) => document.getElementById(id);
+const LAST_LESSON = "lucas-python-last-lesson";
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  function loadLesson(index) {
-    STATE.current = Math.max(0, Math.min(LESSONS.length - 1, index));
-    const lesson = LESSONS[STATE.current];
-    localStorage.setItem(LS_LAST, String(STATE.current));
+let current = 0;
+let running = false;
+let saveTimer = null;
 
-    els.lessonContent.innerHTML = lesson.body;
-    if (lesson.challenge) {
-      const ch = document.createElement("p");
-      ch.className = "challenge";
-      ch.innerHTML = `<strong>🌟 Bonus challenge:</strong> ${lesson.challenge}`;
-      els.lessonContent.appendChild(ch);
-    }
+const STATUS = {
+  saving: "Saving…",
+  saved: "Saved ✓",
+  offline: "Offline: saved on this device",
+  local: "Saved on this browser only",
+  preview: "Parent preview: nothing is recorded",
+};
 
-    const saved = localStorage.getItem(codeKey(lesson.id));
-    els.editor.value = saved ?? lesson.starter;
+function keepCode() {
+  clearTimeout(saveTimer);
+  const lesson = LESSONS[current];
+  const known = Tracker.getCode(lesson.id) ?? lesson.starter;
+  if ($("editor").value !== known) Tracker.saveCode(lesson.id, $("editor").value);
+}
 
-    if (lesson.showCanvas) {
-      els.canvasWrap.hidden = false;
-    } else {
-      els.canvasWrap.hidden = true;
-    }
-    els.output.textContent = 'Click "Run" to try your code!';
-    Tracker.startSession(lesson.id, lesson.title);
-    renderLessonIndex();
-    updateNavButtons();
-  }
+function openLesson(index) {
+  Runner.stop();
+  current = Math.max(0, Math.min(LESSONS.length - 1, index));
+  const lesson = LESSONS[current];
+  localStorage.setItem(LAST_LESSON, lesson.id);
+  Tracker.openLesson(lesson.id);
 
-  function renderLessonIndex() {
-    const data = Tracker.load();
-    els.lessonIndex.innerHTML = "";
-    LESSONS.forEach((l, i) => {
-      const li = document.createElement("li");
-      const done = data.completed[l.id];
-      const isCurrent = i === STATE.current;
-      li.className =
-        (isCurrent ? "current " : "") + (done ? "completed" : "");
-      li.innerHTML = `
-        <button data-i="${i}">
-          <span class="lesson-emoji">${l.emoji}</span>
-          <span class="lesson-title">${l.title}</span>
-          ${done ? '<span class="lesson-check">✓</span>' : ""}
-        </button>`;
-      els.lessonIndex.appendChild(li);
-    });
-    els.lessonIndex.querySelectorAll("button").forEach((btn) => {
-      btn.addEventListener("click", () => loadLesson(parseInt(btn.dataset.i, 10)));
-    });
-  }
+  $("lesson-content").innerHTML =
+    lesson.body + `<p class="challenge"><strong>🌟 Bonus challenge:</strong> ${lesson.challenge}</p>`;
+  $("editor").value = Tracker.getCode(lesson.id) ?? lesson.starter;
+  $("canvas-wrap").hidden = !lesson.showCanvas;
+  $("output").textContent = 'Click "Run" to try your code!';
+  $("btn-prev").disabled = current === 0;
+  $("btn-next").disabled = current === LESSONS.length - 1;
+  renderLessons();
+}
 
-  function updateNavButtons() {
-    els.btnPrev.disabled = STATE.current === 0;
-    els.btnNext.disabled = STATE.current === LESSONS.length - 1;
-  }
+function goTo(index) {
+  keepCode();
+  openLesson(index);
+  if (matchMedia("(max-width: 800px)").matches) $("lesson-content").scrollIntoView();
+  else scrollTo(0, 0);
+}
 
-  // Persist code as Lucas types so he doesn't lose work.
-  let saveTimer = null;
-  els.editor.addEventListener("input", () => {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      const lesson = LESSONS[STATE.current];
-      localStorage.setItem(codeKey(lesson.id), els.editor.value);
-    }, 300);
+function renderLessons() {
+  const { completed } = Tracker.getState();
+  $("lesson-index").innerHTML = LESSONS.map(
+    (l, i) => `
+    <li class="${i === current ? "current" : ""} ${completed[l.id] ? "completed" : ""}">
+      <button data-i="${i}">
+        <span class="lesson-emoji">${l.emoji}</span>
+        <span class="lesson-title">${l.title}</span>
+        ${completed[l.id] ? '<span class="lesson-check" aria-label="finished">✓</span>' : ""}
+      </button>
+    </li>`
+  ).join("");
+}
+
+function renderProgress() {
+  const state = Tracker.getState();
+  const goal = Tracker.getGoal();
+  const days = daysInWeek(state);
+  const left = goal - days;
+
+  $("week-badge").textContent = `${days}/${goal}`;
+  $("days-this-week").textContent = days;
+  $("goal").textContent = goal;
+  $("week-bar").style.width = `${Math.min(100, (days / goal) * 100)}%`;
+  $("week-message").textContent =
+    left <= 0
+      ? "🎉 Weekly goal hit! You're a champion."
+      : `${plural(left, "more day")} to hit your goal.`;
+  $("goal-weeks").textContent = goalWeeks(state, goal);
+  $("lessons-done").textContent = Object.keys(state.completed).length;
+  $("lessons-total").textContent = LESSONS.length;
+  $("total-time").textContent = totalMinutes(state.sessions);
+  renderCalendar($("calendar"), state, 8);
+
+  const items = state.sessions.slice(-12).reverse().map((s) => {
+    const li = document.createElement("li");
+    const title = LESSONS.find((l) => l.id === s.lessonId)?.title ?? s.lessonId;
+    li.textContent = `${s.date}: ${title} (${Math.max(1, Math.round(s.minutes))} min)`;
+    return li;
   });
+  $("session-log").replaceChildren(...(items.length ? items : ["No sessions yet. Run some code!"]));
+}
 
-  // --- Buttons ---
-  els.btnRun.addEventListener("click", async () => {
-    const lesson = LESSONS[STATE.current];
-    PyRunner.abortAnimation(); // cancel any running animation
-    els.btnRun.disabled = true;
-    els.btnRun.textContent = "Running…";
-    try {
-      await PyRunner.run(els.editor.value, {
-        outputEl: els.output,
-        canvasEl: lesson.showCanvas ? els.canvas : null,
-      });
-      Tracker.logPractice(lesson.id, lesson.title);
-      refreshStreakBadge();
-    } finally {
-      els.btnRun.disabled = false;
-      els.btnRun.textContent = "▶ Run";
+function show(view) {
+  for (const name of ["learn", "progress"]) {
+    $(`view-${name}`).classList.toggle("active", name === view);
+    $(`nav-${name}`).classList.toggle("active", name === view);
+  }
+  renderProgress();
+}
+
+$("lesson-index").addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (button) goTo(Number(button.dataset.i));
+});
+
+$("editor").addEventListener("input", () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(keepCode, 400);
+});
+
+$("btn-run").addEventListener("click", async () => {
+  if (running) return Runner.stop();
+  keepCode();
+  running = true;
+  $("btn-run").textContent = "■ Stop";
+  try {
+    const canvas = LESSONS[current].showCanvas ? $("game-canvas") : null;
+    if (await Runner.run($("editor").value, { output: $("output"), canvas })) {
+      Tracker.logPractice();
+      renderProgress();
     }
-  });
-
-  els.btnReset.addEventListener("click", () => {
-    const lesson = LESSONS[STATE.current];
-    if (confirm("Reset to the original starter code? Your changes will be lost.")) {
-      els.editor.value = lesson.starter;
-      localStorage.removeItem(codeKey(lesson.id));
-    }
-  });
-
-  els.btnClear.addEventListener("click", () => {
-    els.output.textContent = "";
-  });
-
-  els.btnPrev.addEventListener("click", () => loadLesson(STATE.current - 1));
-  els.btnNext.addEventListener("click", () => loadLesson(STATE.current + 1));
-
-  els.btnComplete.addEventListener("click", () => {
-    const lesson = LESSONS[STATE.current];
-    const { minutes } = Tracker.completeLesson(lesson.id, lesson.title);
-    refreshStreakBadge();
-    renderLessonIndex();
-    const week = Tracker.sessionsThisWeek();
-    const goal = Tracker.settings().weeklyGoal || 3;
-    let msg = `Awesome work! You spent about ${minutes} min on this lesson.`;
-    if (week >= goal) msg += ` 🎉 You hit your weekly goal of ${goal} sessions!`;
-    else msg += ` Sessions this week: ${week}/${goal}.`;
-    alert(msg);
-    if (STATE.current < LESSONS.length - 1) loadLesson(STATE.current + 1);
-  });
-
-  // --- Navigation ---
-  els.navLearn.addEventListener("click", () => switchView("learn"));
-  els.navProgress.addEventListener("click", () => switchView("progress"));
-
-  function switchView(name) {
-    const learn = name === "learn";
-    els.viewLearn.classList.toggle("active", learn);
-    els.viewProgress.classList.toggle("active", !learn);
-    els.navLearn.classList.toggle("active", learn);
-    els.navProgress.classList.toggle("active", !learn);
-    if (!learn) renderProgressView();
+  } finally {
+    running = false;
+    $("btn-run").textContent = "▶ Run";
   }
+});
 
-  // --- Progress view ---
-  function renderProgressView() {
-    const data = Tracker.load();
-    const goal = data.settings.weeklyGoal || 3;
-    const week = Tracker.sessionsThisWeek(data);
-    const streak = Tracker.streakDays(data);
+$("btn-reset").addEventListener("click", () => {
+  if (!confirm("Go back to the original starter code? Your changes to this lesson will be lost.")) return;
+  $("editor").value = LESSONS[current].starter;
+  clearTimeout(saveTimer);
+  Tracker.saveCode(LESSONS[current].id, LESSONS[current].starter);
+});
 
-    els.sessionsThisWeek.textContent = week;
-    els.streakCount2.textContent = streak;
-    els.lessonsDone.textContent = Tracker.lessonsCompleted(data);
-    els.lessonsTotal.textContent = LESSONS.length;
-    els.totalTime.textContent = Tracker.totalMinutes(data);
-    els.weekBar.style.width = Math.min(100, (week / goal) * 100) + "%";
+$("btn-clear").addEventListener("click", () => ($("output").textContent = ""));
+$("btn-prev").addEventListener("click", () => goTo(current - 1));
+$("btn-next").addEventListener("click", () => goTo(current + 1));
 
-    if (week >= goal) {
-      els.weekMessage.textContent = "🎉 Weekly goal hit! You're a champion.";
-    } else if (week === goal - 1) {
-      els.weekMessage.textContent = "So close! One more session to hit the goal.";
-    } else if (week === 0) {
-      els.weekMessage.textContent = "No sessions yet this week. Let's go!";
-    } else {
-      els.weekMessage.textContent = `${goal - week} more session${goal - week === 1 ? "" : "s"} to hit your goal.`;
-    }
+$("btn-complete").addEventListener("click", () => {
+  Tracker.completeLesson();
+  renderProgress();
+  renderLessons();
+  const days = daysInWeek(Tracker.getState());
+  const goal = Tracker.getGoal();
+  alert(
+    days >= goal
+      ? `Awesome work! 🎉 You hit your weekly goal of ${plural(goal, "day")}!`
+      : `Awesome work! Days this week: ${days}/${goal}.`
+  );
+  if (current < LESSONS.length - 1) goTo(current + 1);
+});
 
-    renderCalendar(els.calendar, data, 8);
-    renderSessionLog(data);
+$("nav-learn").addEventListener("click", () => show("learn"));
+$("nav-progress").addEventListener("click", () => show("progress"));
+
+$("btn-logout").addEventListener("click", async () => {
+  keepCode();
+  if (!(await Tracker.sync())) {
+    alert("Your latest work hasn't synced yet. Connect to the internet, then log out.");
+    return;
   }
+  await post("logout");
+  location.href = "login.html";
+});
 
-  function renderCalendar(container, data, weeks) {
-    container.innerHTML = "";
-    const days = new Set(data.sessions.map((s) => s.date));
-    // Group sessions per day to highlight goal-hit days
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    // Find the start: weeks*7 days back, snapped to Monday.
-    const start = Tracker.startOfWeek(new Date(today.getTime() - (weeks - 1) * 7 * 86400000));
+addEventListener("pagehide", keepCode);
 
-    const grid = document.createElement("div");
-    grid.className = "cal-grid";
-
-    // Header (M T W T F S S)
-    ["M", "T", "W", "T", "F", "S", "S"].forEach((label) => {
-      const h = document.createElement("div");
-      h.className = "cal-h";
-      h.textContent = label;
-      grid.appendChild(h);
-    });
-
-    for (let w = 0; w < weeks; w++) {
-      const weekDays = [];
-      for (let d = 0; d < 7; d++) {
-        const date = new Date(start.getTime() + (w * 7 + d) * 86400000);
-        const iso = Tracker.todayISO(date);
-        const cell = document.createElement("div");
-        cell.className = "cal-cell";
-        if (date > today) cell.classList.add("future");
-        if (days.has(iso)) cell.classList.add("done");
-        cell.title = iso;
-        cell.textContent = date.getDate();
-        grid.appendChild(cell);
-        weekDays.push(iso);
-      }
-    }
-    container.appendChild(grid);
-  }
-
-  function renderSessionLog(data) {
-    const list = els.sessionLog;
-    if (!list) return;
-    list.innerHTML = "";
-    const recent = [...data.sessions].sort((a, b) => b.ts - a.ts).slice(0, 12);
-    if (recent.length === 0) {
-      list.innerHTML = "<li class='muted'>No sessions yet — run some code!</li>";
-      return;
-    }
-    recent.forEach((s) => {
-      const li = document.createElement("li");
-      li.textContent = `${s.date} — ${s.lessonTitle} (${s.minutes} min)`;
-      list.appendChild(li);
-    });
-  }
-
-  function refreshStreakBadge() {
-    const streak = Tracker.streakDays();
-    if (els.streakCount) els.streakCount.textContent = streak;
-  }
-
-  // --- Boot ---
-  function boot() {
-    renderLessonIndex();
-    const last = parseInt(localStorage.getItem(LS_LAST) || "0", 10);
-    loadLesson(isNaN(last) ? 0 : last);
-    refreshStreakBadge();
-    // Pre-warm Pyodide in the background so first run is faster.
-    PyRunner.ensureReady().catch(() => {});
-  }
-
-  document.addEventListener("DOMContentLoaded", boot);
-})();
+const mode = await Tracker.init((status) => ($("save-status").textContent = STATUS[status]));
+if (mode) {
+  $("btn-logout").hidden = mode === "local";
+  $("nav-parent").hidden = mode !== "preview";
+  const last = LESSONS.findIndex((l) => l.id === localStorage.getItem(LAST_LESSON));
+  openLesson(Math.max(0, last));
+  renderProgress();
+  document.body.classList.add("ready");
+  Runner.ensureReady().catch(() => {});
+}

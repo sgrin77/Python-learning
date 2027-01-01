@@ -1,152 +1,213 @@
-// Pyodide-powered Python runner.
-// Provides:
-//   PyRunner.ready  -> Promise that resolves when Python is ready
-//   PyRunner.run(code, {output, canvas}) -> runs code, streams stdout to `output`,
-//                                           gives the user code a `canvas` helper if a canvas el is passed.
+// Runs Lucas's Python in the browser with Pyodide.
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/";
 
-const PyRunner = (() => {
-  let pyodide = null;
-  let readyPromise = null;
-  let currentOutput = null;
-  let currentCanvasCtx = null;
-  let animateAborted = false;
+const SETUP = `
+import asyncio, builtins, sys, time, traceback
+import game_bridge as _js
 
-  function appendOutput(text) {
-    if (!currentOutput) return;
-    currentOutput.textContent += text;
-    currentOutput.scrollTop = currentOutput.scrollHeight;
-  }
+MAX_SECONDS = 5
+MAX_LINES = 2000
 
-  function ensureReady() {
-    if (readyPromise) return readyPromise;
-    readyPromise = (async () => {
-      // loadPyodide is provided by pyodide.js loaded in index.html
-      pyodide = await loadPyodide({
-        indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/",
-        stdout: (s) => appendOutput(s + "\n"),
-        stderr: (s) => appendOutput(s + "\n"),
-      });
-      // Make a JS bridge object available inside Python.
-      pyodide.registerJsModule("game_bridge", {
-        canvas_call: (method, args) => {
-          if (!currentCanvasCtx) return;
-          return CanvasAPI[method](currentCanvasCtx, ...args.toJs());
-        },
-        prompt: (msg) => {
-          // window.prompt is OK for kid-friendly games.
-          const v = window.prompt(msg ?? "");
-          return v === null ? "" : v;
-        },
-        sleep_ms: (ms) =>
-          new Promise((res) => setTimeout(res, ms)),
-        animation_aborted: () => animateAborted,
-      });
-
-      // Define a helpful Python-side canvas helper + input override + animate.
-      await pyodide.runPythonAsync(`
-import builtins, asyncio
-from game_bridge import canvas_call, prompt as _js_prompt, sleep_ms, animation_aborted
+class StopProgram(BaseException):
+    pass
 
 class _Canvas:
+    def _draw(self, name, *args):
+        _js.draw(name, *args)
     def clear(self, color="white"):
-        canvas_call("clear", [color])
+        self._draw("clear", color)
     def rect(self, x, y, w, h, color="black"):
-        canvas_call("rect", [x, y, w, h, color])
+        self._draw("rect", x, y, w, h, color)
     def circle(self, x, y, r, color="black"):
-        canvas_call("circle", [x, y, r, color])
+        self._draw("circle", x, y, r, color)
     def line(self, x1, y1, x2, y2, color="black", width=2):
-        canvas_call("line", [x1, y1, x2, y2, color, width])
+        self._draw("line", x1, y1, x2, y2, color, width)
     def triangle(self, x1, y1, x2, y2, x3, y3, color="black"):
-        canvas_call("triangle", [x1, y1, x2, y2, x3, y3, color])
+        self._draw("triangle", x1, y1, x2, y2, x3, y3, color)
     def text(self, txt, x, y, color="black", size=14):
-        canvas_call("text", [str(txt), x, y, color, size])
+        self._draw("text", str(txt), x, y, color, size)
 
-canvas = _Canvas()
+_deadline = 0
+_animations = []
 
-# Override input() to use a JS prompt (Python's input() doesn't work in browser).
-def input(msg=""):
-    val = _js_prompt(str(msg))
-    print(str(msg) + str(val))
-    return val
-builtins.input = input
+def _restart_clock():
+    global _deadline
+    _deadline = time.monotonic() + MAX_SECONDS
 
-async def animate(draw_frame, frames=60, fps=30):
-    delay = int(1000 / max(1, fps))
-    for t in range(frames):
-        if animation_aborted():
-            break
-        draw_frame(t)
-        await sleep_ms(delay)
+def _watch(frame, event, arg):
+    if frame.f_code.co_filename != "code.py":
+        return None
+    if time.monotonic() > _deadline:
+        raise StopProgram(f"Your code ran for {MAX_SECONDS} seconds without stopping. Is there a loop that never ends?")
+    if _js.line_count() > MAX_LINES:
+        raise StopProgram(f"Your code printed more than {MAX_LINES} lines. Is there a loop that never ends?")
+    return _watch
 
-builtins.animate = animate
-builtins.canvas = canvas
-`);
-    })();
-    return readyPromise;
+def _input(msg=""):
+    value = _js.ask(str(msg))
+    if value is None:
+        raise StopProgram("You pressed Cancel, so the program stopped.")
+    print(str(msg) + value)
+    _restart_clock()
+    return value
+
+def _animate(draw_frame, frames=60, fps=30):
+    _animations.append((draw_frame, frames, fps))
+
+builtins.input = _input
+builtins.animate = _animate
+builtins.canvas = _Canvas()
+
+async def _run(source):
+    _animations.clear()
+    scope = {"__name__": "__main__"}
+    try:
+        code = compile(source, "code.py", "exec")
+        _restart_clock()
+        sys.settrace(_watch)
+        try:
+            exec(code, scope)
+        finally:
+            sys.settrace(None)
+        for draw_frame, frames, fps in _animations:
+            for t in range(frames):
+                if _js.stopped():
+                    return
+                _restart_clock()
+                sys.settrace(_watch)
+                try:
+                    draw_frame(t)
+                finally:
+                    sys.settrace(None)
+                await asyncio.sleep(1 / max(1, fps))
+    except StopProgram as stop:
+        print(f"\\n🛑 {stop}")
+    except SystemExit:
+        pass
+    except BaseException as err:
+        tb = err.__traceback__
+        while tb and tb.tb_frame.f_code.co_filename != "code.py":
+            tb = tb.tb_next
+        print("\\n❌ " + "".join(traceback.format_exception(type(err), err, tb)).rstrip())
+`;
+
+const draw = {
+  clear(ctx, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  },
+  rect(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  },
+  circle(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  line(ctx, x1, y1, x2, y2, color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  },
+  triangle(ctx, x1, y1, x2, y2, x3, y3, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.closePath();
+    ctx.fill();
+  },
+  text(ctx, text, x, y, color, size) {
+    ctx.fillStyle = color;
+    ctx.font = `${size}px sans-serif`;
+    ctx.textBaseline = "top";
+    ctx.fillText(text, x, y);
+  },
+};
+
+let loading = null;
+let outputEl = null;
+let ctx = null;
+let lines = [];
+let shownInPrompt = 0;
+let stopRequested = false;
+
+function print(text) {
+  lines.push(text);
+  outputEl.append(text + "\n");
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+
+const bridge = {
+  draw: (name, ...args) => {
+    if (ctx) draw[name](ctx, ...args);
+  },
+  // The page can't repaint while a prompt is open, so show what was just printed inside it.
+  ask: (message) => {
+    const recent = lines.slice(shownInPrompt).slice(-12).join("\n");
+    const answer = window.prompt(recent ? `${recent}\n\n${message}` : message);
+    shownInPrompt = lines.length + 1;
+    return answer ?? undefined;
+  },
+  line_count: () => lines.length,
+  stopped: () => stopRequested,
+};
+
+function addScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("download failed"));
+    };
+    document.head.append(script);
+  });
+}
+
+export function ensureReady() {
+  loading ??= (async () => {
+    await addScript(`${PYODIDE}pyodide.js`);
+    const pyodide = await window.loadPyodide({
+      indexURL: PYODIDE,
+      stdout: print,
+      stderr: print,
+    });
+    pyodide.registerJsModule("game_bridge", bridge);
+    pyodide.runPython(SETUP);
+    return pyodide.globals.get("_run");
+  })().catch((err) => {
+    loading = null;
+    throw err;
+  });
+  return loading;
+}
+
+export async function run(code, { output, canvas }) {
+  outputEl = output;
+  ctx = canvas?.getContext("2d") ?? null;
+  if (ctx) draw.clear(ctx, "white");
+  output.textContent = "⏳ Getting Python ready…";
+  let runPython;
+  try {
+    runPython = await ensureReady();
+  } catch {
+    output.textContent = "Python couldn't download. Check the internet connection, then press Run again.";
+    return false;
   }
+  output.textContent = "";
+  lines = [];
+  shownInPrompt = 0;
+  stopRequested = false;
+  await runPython(code);
+  return true;
+}
 
-  // Drawing helpers — each takes a 2d ctx and the args.
-  const CanvasAPI = {
-    clear(ctx, color) {
-      ctx.fillStyle = color || "white";
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    },
-    rect(ctx, x, y, w, h, color) {
-      ctx.fillStyle = color || "black";
-      ctx.fillRect(x, y, w, h);
-    },
-    circle(ctx, x, y, r, color) {
-      ctx.fillStyle = color || "black";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    },
-    line(ctx, x1, y1, x2, y2, color, width) {
-      ctx.strokeStyle = color || "black";
-      ctx.lineWidth = width || 2;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    },
-    triangle(ctx, x1, y1, x2, y2, x3, y3, color) {
-      ctx.fillStyle = color || "black";
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.lineTo(x3, y3);
-      ctx.closePath();
-      ctx.fill();
-    },
-    text(ctx, text, x, y, color, size) {
-      ctx.fillStyle = color || "black";
-      ctx.font = `${size || 14}px sans-serif`;
-      ctx.textBaseline = "top";
-      ctx.fillText(text, x, y);
-    },
-  };
-
-  async function run(code, { outputEl, canvasEl } = {}) {
-    currentOutput = outputEl || null;
-    currentCanvasCtx = canvasEl ? canvasEl.getContext("2d") : null;
-    animateAborted = false;
-    if (currentCanvasCtx) {
-      CanvasAPI.clear(currentCanvasCtx, "white");
-    }
-    if (outputEl) outputEl.textContent = "";
-    appendOutput("⏳ Loading Python (first time can take a few seconds)…\n");
-    await ensureReady();
-    if (outputEl) outputEl.textContent = "";
-    try {
-      await pyodide.runPythonAsync(code);
-    } catch (err) {
-      appendOutput("\n❌ " + (err.message || String(err)));
-    }
-  }
-
-  function abortAnimation() {
-    animateAborted = true;
-  }
-
-  return { run, ensureReady, abortAnimation };
-})();
+export const stop = () => (stopRequested = true);

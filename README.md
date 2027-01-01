@@ -1,95 +1,60 @@
-# Lucas's Python Game Lab 🎮🐍
+# Lucas's Python Game Lab
 
-A browser-based Python learning app for Lucas, focused on the path to making
-video games. Runs 100% in the browser using [Pyodide](https://pyodide.org)
-(Python compiled to WebAssembly) — no install, no backend.
+A website where Lucas learns Python by making small games. Python runs in the
+browser with [Pyodide](https://pyodide.org), so there is nothing to install.
 
-## What it does
+- 15 lessons, from `print()` to an animated bouncing ball
+- Separate logins: `lucas` opens the lessons, `parent` opens the dashboard
+- Progress and code follow Lucas to any device
+- A weekly email to the parent
 
-- **15 lessons** progressing from `print()` to animated bouncing-ball games:
-  Hello World → variables → math → strings → input → if/else → loops → lists →
-  functions → number-guessing game → text adventure → drawing → animation →
-  bouncing ball → "what's next" project.
-- **Live Python editor** with run button. Output and errors appear inline.
-- **Game canvas** that lessons can draw to (rectangles, circles, text, animation).
-- **Progress tracker**: counts sessions per week, current streak, lessons completed,
-  total coding time.
-- **Parent dashboard** (`parent.html`) that shows the weekly stats, calendar,
-  session log, and one-click email summary.
+## Hosting
 
-## Run it
+The full app runs on Netlify (static pages, Functions and Blobs; see
+`netlify.toml`). GitHub Pages can also serve the lessons, but without logins,
+sync or email: progress then stays in that one browser.
 
-It's a static site. Three options:
+### First-time setup
 
-### 1. Open it directly
-Just open `index.html` in a modern browser (Chrome, Edge, Safari, Firefox).
-Pyodide loads from a CDN, so the first run needs internet.
+1. Set a `SETUP_CODE` environment variable on the Netlify site and deploy.
+2. Open `/login.html`, enter the code, and choose both passwords. The code
+   stops working after that.
+3. For weekly emails, add your email address and a [Resend](https://resend.com)
+   API key in the parent dashboard. Resend's free sender only delivers to the
+   address you signed up with.
 
-### 2. Local dev server (recommended)
-```bash
-cd Python-learning
-python3 -m http.server 8000
-# then visit http://localhost:8000
-```
-
-### 3. Host free on GitHub Pages
-1. Push this repo to GitHub.
-2. In the repo settings → Pages, set source = `main` branch (root).
-3. Wait a minute, then visit the URL GitHub gives you (e.g.
-   `https://yourname.github.io/Python-learning/`).
-4. Bookmark it on Lucas's browser.
+Forgot the parent password? Change `SETUP_CODE` in Netlify, redeploy, and open
+`/login.html#setup` to choose new passwords. Progress is kept.
 
 ## How tracking works
 
-Progress is stored in **localStorage on the browser Lucas uses**. There's no
-account and no backend.
+- A day counts once Lucas runs code on it. The default goal is 3 days a week.
+- Weeks run Monday to Sunday.
+- Coding time only counts while the page is open and being used.
+- The weekly email goes out Mondays at 13:00 UTC and covers the week before.
 
-- A "session" is logged the first time he runs code on a given lesson on a
-  given day. (So clicking Run a hundred times in one sitting = one session.)
-- Streak = consecutive days with at least one session.
-- Weekly goal defaults to 3 sessions/week, configurable in the parent view.
+## Development
 
-> ⚠️ Because data lives in the browser, use the same browser/profile each time
-> for the streak to stay accurate. If Lucas codes on multiple devices, each
-> tracks independently.
-
-## How parent updates work
-
-Open `parent.html` (or click "Parent View" from the main app). You'll see:
-
-- This week's progress
-- Streak, lessons completed, total minutes
-- 12-week activity calendar
-- Full session log
-- A pre-filled summary you can:
-  - **Email** to yourself (one click — uses your default mail app via `mailto:`)
-  - **Copy** to paste anywhere
-  - **Download** as a .txt file
-
-### Setting up automatic weekly emails (optional)
-
-Since this is a static app, there's no built-in scheduler. Easiest options:
-
-- **Calendar reminder**: add a recurring Sunday calendar event to "open the
-  parent dashboard and click Email summary." 30 seconds, zero setup.
-- **Browser bookmark + reminder**: bookmark `parent.html#summary` and set a
-  weekly phone reminder.
-- **Automate with a cloud service**: if you want fully-automatic, you'd need
-  to host the data. The current app is intentionally backend-free for privacy
-  and simplicity. If you'd like that built, ask Claude to add a backend.
-
-## File map
+```bash
+npm install
+npm test                             # progress rules
+SETUP_CODE=test npx netlify-cli dev  # the whole app, with local storage
+```
 
 ```
-index.html         Main learning app
-parent.html        Parent dashboard
-css/styles.css     All styles
-js/lessons.js      Lesson content (edit to add lessons!)
-js/runner.js       Pyodide integration + canvas helper + animate()
-js/tracker.js      Progress tracking (localStorage)
-js/app.js          Main app glue
-js/parent.js       Parent dashboard glue
+index.html, parent.html, login.html   Pages
+js/lessons.js      Lesson content
+js/runner.js       Runs Python, drawing and animation
+js/tracker.js      Records and syncs progress
+js/progress.js     Progress rules shared by browser and server
+netlify/functions/ Login, progress API and weekly email
 ```
+
+## Soccer Log
+
+`soccer/` holds **Keeper & Striker Log**, an installable phone app for
+tracking games, mistakes, and drills for a goalkeeper and striker. See
+[soccer/README.md](soccer/README.md) for setup and iPhone install steps.
 
 ## Family game: Homebird
 
@@ -122,10 +87,6 @@ Open `js/lessons.js` and append a new object to the `LESSONS` array:
 
 ## Privacy
 
-No analytics, no servers, no accounts. Everything stays in the browser.
-Pyodide is loaded from `cdn.jsdelivr.net` — that's the only third-party request.
-
----
-
-Made for Lucas. Keep coding 3 times a week and you'll be making real games
-before you know it!
+No analytics or ads. Progress, code, settings and hashed passwords are stored
+in the site's private Netlify storage. The parent's email address goes to
+Resend when an update is sent. Pyodide loads from `cdn.jsdelivr.net`.

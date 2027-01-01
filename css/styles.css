@@ -14,6 +14,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -164,6 +165,7 @@ main {
   border-radius: 0.75rem;
   padding: 1.25rem 1.5rem;
 }
+#lesson-content { scroll-margin-top: 180px; }
 #lesson-content h2 { margin-top: 0; }
 #lesson-content code {
   background: var(--code-bg);
@@ -338,8 +340,6 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); }
   margin-right: 0.25rem;
   vertical-align: middle;
 }
-.dot-empty { background: var(--panel-2); }
-.dot-some { background: var(--accent); }
 .dot-goal { background: var(--good); }
 
 /* Calendar */
@@ -376,18 +376,19 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); }
   margin-top: 2rem;
 }
 
-/* Parent view */
+#save-status { color: var(--muted); }
+
+/* Parent and login views */
 .parent-main {
   max-width: 800px;
   margin: 1rem auto;
   padding: 0 1rem;
 }
-.parent-main label {
+.form-page label {
   display: block;
   margin-bottom: 0.75rem;
 }
-.parent-main input,
-.parent-main textarea {
+.form-page input {
   display: block;
   width: 100%;
   background: var(--code-bg);
@@ -396,18 +397,7 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); }
   border-radius: 0.4rem;
   padding: 0.5rem 0.75rem;
   margin-top: 0.25rem;
-  font-size: 0.95rem;
-  font-family: inherit;
-}
-.parent-main textarea {
-  font-family: "Fira Code", Consolas, monospace;
-  font-size: 0.85rem;
-}
-.parent-main .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  font: inherit;
 }
 .stat-list { list-style: none; padding: 0; }
 .stat-list li { padding: 0.4rem 0; border-bottom: 1px dashed var(--border); }
@@ -421,6 +411,14 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); }
   font-size: 0.9rem;
 }
 .log-table th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+
+.form-page a { color: var(--accent-2); }
+.form-message { min-height: 1.5em; color: var(--muted); }
+#summary-preview { background: var(--code-bg); padding: 0.85rem 1rem; border-radius: 0.5rem; white-space: pre-wrap; font-size: 0.85rem; }
+
+.login-main { max-width: 420px; margin: 10vh auto 0; }
+.login-main .brand { justify-content: center; margin-bottom: 1rem; }
+.error { color: #ff8fa6; text-align: center; }
 
 @media (max-width: 800px) {
   #view-learn { grid-template-columns: 1fr; }

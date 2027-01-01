@@ -8,7 +8,7 @@
 //   hint: optional hint shown in lesson body
 //   challenge: extra "try it" idea
 //   showCanvas: true if the lesson uses the game canvas
-const LESSONS = [
+export const LESSONS = [
   {
     id: "hello",
     title: "Hello, Game World",
@@ -45,7 +45,7 @@ health = 100
 print("Player:", player_name)
 print("Score:", score)
 print("Health:", health)`,
-    challenge: "Add a `level` variable starting at 1, and print it too."
+    challenge: "Add a <code>level</code> variable starting at 1, and print it too."
   },
   {
     id: "math",
@@ -223,7 +223,7 @@ hp = 40
 hp = heal(hp, 30)
 hp = heal(hp, 50)
 print("Final HP:", hp)`,
-    challenge: "Write a function `roll_dice(sides)` that returns a random number from 1 to sides. (Hint: `import random` then `random.randint(1, sides)`.)"
+    challenge: "Write a function <code>roll_dice(sides)</code> that returns a random number from 1 to sides. (Hint: <code>import random</code> then <code>random.randint(1, sides)</code>.)"
   },
   {
     id: "guess",
@@ -293,7 +293,7 @@ else:
     emoji: "🐢",
     body: `
       <h2>🐢 Lesson 12 — Draw With Code</h2>
-      <p>Now we draw real graphics! We'll use the <em>Game Window</em> to the right.</p>
+      <p>Now we draw real graphics! We'll use the <em>Game Window</em> under the code.</p>
       <p>This uses simple drawing commands. We move a "pen" around the canvas.</p>
       <p class="hint">💡 The canvas is 400×300. Position 0,0 is the top-left corner.</p>
     `,
@@ -327,7 +327,7 @@ canvas.text("Lucas's House", 130, 260, "white", 18)`,
     canvas.text(f"frame {t}", 10, 20, "white", 14)
 
 animate(draw_frame, frames=120)`,
-    challenge: "Make the ball bounce up and down too. Hint: use `math.sin(t * 0.1) * 50` for the y position."
+    challenge: "Make the ball bounce up and down too. Hint: put <code>import math</code> at the top, then use <code>150 + math.sin(t * 0.1) * 50</code> for the y position."
   },
   {
     id: "pong",

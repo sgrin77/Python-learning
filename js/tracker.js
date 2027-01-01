@@ -1,220 +1,149 @@
-// Progress tracking — stored in localStorage on this browser.
-// Data shape:
-//   {
-//     sessions: [{ date: "YYYY-MM-DD", lessonId, lessonTitle, minutes, ts }],
-//     completed: { [lessonId]: true },
-//     settings:  { parentEmail, weeklyGoal },
-//     currentSession: { startTs, lessonId, lessonTitle } | null
-//   }
-const Tracker = (() => {
-  const KEY = "lucas-python-progress-v1";
+// Keeps Lucas's progress in this browser and, when logged in, syncs it to the server.
+import { cleanState, dateKey, mergeStates } from "./progress.js";
 
-  function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return defaults();
-      const data = JSON.parse(raw);
-      return { ...defaults(), ...data };
-    } catch {
-      return defaults();
-    }
+const KEY = "lucas-python-progress-v2";
+const IDLE_MS = 2 * 60_000;
+const TICK_MS = 15_000;
+const SYNC_MS = 2_500;
+
+// "cloud": Lucas is logged in. "local": hosted without the server (e.g. GitHub Pages).
+// "preview": the parent is looking around, so nothing is recorded.
+let mode = "local";
+let settings = { weeklyGoal: 3 };
+let state = cleanState(null);
+let onStatus = () => {};
+let syncTimer = null;
+let pendingMs = 0;
+let lastActive = Date.now();
+let activeLesson = null;
+
+function loadLocal() {
+  try {
+    return cleanState(JSON.parse(localStorage.getItem(KEY)));
+  } catch {
+    return cleanState(null);
   }
+}
 
-  function defaults() {
-    return {
-      sessions: [],
-      completed: {},
-      settings: { parentEmail: "", weeklyGoal: 3 },
-      currentSession: null,
-    };
+function save() {
+  if (mode === "preview") return;
+  state = mergeStates(state, loadLocal());
+  localStorage.setItem(KEY, JSON.stringify(state));
+  if (mode === "cloud") {
+    onStatus("saving");
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, SYNC_MS);
   }
+}
 
-  function save(data) {
-    localStorage.setItem(KEY, JSON.stringify(data));
-  }
-
-  function todayISO(d = new Date()) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-
-  // Start the timer when Lucas begins a lesson. Idempotent — only starts once
-  // per page load. We don't record anything until he completes a lesson or runs code.
-  function startSession(lessonId, lessonTitle) {
-    const data = load();
-    if (!data.currentSession) {
-      data.currentSession = {
-        startTs: Date.now(),
-        lessonId,
-        lessonTitle,
-      };
-      save(data);
-    } else if (data.currentSession.lessonId !== lessonId) {
-      // switched lessons — keep the same start time but update which lesson he's on
-      data.currentSession.lessonId = lessonId;
-      data.currentSession.lessonTitle = lessonTitle;
-      save(data);
-    }
-    return data.currentSession;
-  }
-
-  // Log a completed lesson. Adds a session entry and marks the lesson done.
-  function completeLesson(lessonId, lessonTitle) {
-    const data = load();
-    const now = Date.now();
-    const startTs = data.currentSession?.startTs ?? now - 60_000;
-    const minutes = Math.max(1, Math.round((now - startTs) / 60000));
-    data.sessions.push({
-      date: todayISO(),
-      lessonId,
-      lessonTitle,
-      minutes,
-      ts: now,
+export async function sync({ keepalive = false } = {}) {
+  clearTimeout(syncTimer);
+  if (mode !== "cloud") return true;
+  try {
+    const res = await fetch("/api/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(state),
+      keepalive,
     });
-    data.completed[lessonId] = true;
-    data.currentSession = null;
-    save(data);
-    return { minutes };
+    if (res.status === 401) {
+      location.href = "login.html";
+      return false;
+    }
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    state = mergeStates(state, cleanState(data.state));
+    settings = data.settings;
+    localStorage.setItem(KEY, JSON.stringify(state));
+    onStatus("saved");
+    return true;
+  } catch {
+    onStatus("offline");
+    return false;
   }
+}
 
-  // Log a "session" (any practice day) when Lucas runs code, even without
-  // finishing a lesson. We only log once per day per lesson with a small min duration,
-  // to count practice days toward the weekly goal.
-  function logPractice(lessonId, lessonTitle) {
-    const data = load();
-    const today = todayISO();
-    const alreadyToday = data.sessions.some(
-      (s) => s.date === today && s.lessonId === lessonId
-    );
-    if (alreadyToday) return; // already counted today on this lesson
-    const now = Date.now();
-    const startTs = data.currentSession?.startTs ?? now;
-    const minutes = Math.max(1, Math.round((now - startTs) / 60000));
-    data.sessions.push({
-      date: today,
-      lessonId,
-      lessonTitle,
-      minutes,
-      ts: now,
-      practice: true,
+export async function init(statusCallback) {
+  onStatus = statusCallback;
+  let res = null;
+  try {
+    res = await fetch("/api/progress");
+  } catch {
+    mode = "cloud";
+  }
+  if (res?.status === 401) {
+    location.href = "login.html";
+    return null;
+  }
+  if (res?.ok) {
+    const data = await res.json();
+    settings = data.settings;
+    mode = data.user === "parent" ? "preview" : "cloud";
+    if (mode === "preview") state = cleanState(data.state);
+  } else if (res && res.status !== 404) {
+    mode = "cloud";
+  }
+  if (mode !== "preview") state = loadLocal();
+  if (mode === "cloud") await sync();
+  else onStatus(mode);
+
+  for (const event of ["keydown", "pointerdown", "scroll"]) {
+    addEventListener(event, () => (lastActive = Date.now()), { passive: true });
+  }
+  setInterval(tick, TICK_MS);
+  addEventListener("online", () => sync());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) sync({ keepalive: true });
+  });
+  return mode;
+}
+
+const todaySession = () =>
+  state.sessions.find((s) => s.date === dateKey() && s.lessonId === activeLesson);
+
+function tick() {
+  if (document.hidden || Date.now() - lastActive > IDLE_MS) return;
+  pendingMs += TICK_MS;
+  const session = todaySession();
+  if (session) {
+    session.minutes += pendingMs / 60_000;
+    pendingMs = 0;
+    save();
+  }
+}
+
+export function openLesson(lessonId) {
+  activeLesson = lessonId;
+  pendingMs = 0;
+}
+
+export function logPractice() {
+  if (mode === "preview") return;
+  if (!todaySession()) {
+    state.sessions.push({
+      date: dateKey(),
+      lessonId: activeLesson,
+      minutes: pendingMs / 60_000,
+      ts: Date.now(),
     });
-    save(data);
+    pendingMs = 0;
   }
+  save();
+}
 
-  // ----- Stats helpers -----
+export function completeLesson() {
+  if (mode === "preview") return;
+  state.completed[activeLesson] ??= Date.now();
+  logPractice();
+}
 
-  function uniqueDays(sessions) {
-    return new Set(sessions.map((s) => s.date));
-  }
+export function saveCode(lessonId, text) {
+  if (mode === "preview" || getCode(lessonId) === text) return;
+  state.code[lessonId] = { text, ts: Date.now() };
+  save();
+}
 
-  function startOfWeek(d = new Date()) {
-    // Week starts Monday.
-    const date = new Date(d);
-    const day = date.getDay(); // 0 Sun..6 Sat
-    const diff = (day === 0 ? -6 : 1) - day;
-    date.setDate(date.getDate() + diff);
-    date.setHours(0, 0, 0, 0);
-    return date;
-  }
-
-  function sessionsThisWeek(data = load()) {
-    const start = startOfWeek();
-    const days = new Set();
-    for (const s of data.sessions) {
-      const d = new Date(s.date);
-      if (d >= start) days.add(s.date);
-    }
-    return days.size;
-  }
-
-  function streakDays(data = load()) {
-    const days = uniqueDays(data.sessions);
-    let streak = 0;
-    const cursor = new Date();
-    // If no session today, streak is still valid if yesterday counted.
-    if (!days.has(todayISO(cursor))) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    while (days.has(todayISO(cursor))) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    return streak;
-  }
-
-  function totalMinutes(data = load()) {
-    return data.sessions.reduce((s, x) => s + (x.minutes || 0), 0);
-  }
-
-  function lessonsCompleted(data = load()) {
-    return Object.keys(data.completed).length;
-  }
-
-  function settings() {
-    return load().settings;
-  }
-
-  function saveSettings(patch) {
-    const data = load();
-    data.settings = { ...data.settings, ...patch };
-    save(data);
-  }
-
-  function reset() {
-    localStorage.removeItem(KEY);
-  }
-
-  function buildSummary(totalLessons) {
-    const data = load();
-    const goal = data.settings.weeklyGoal || 3;
-    const week = sessionsThisWeek(data);
-    const streak = streakDays(data);
-    const minutes = totalMinutes(data);
-    const done = lessonsCompleted(data);
-    const last5 = [...data.sessions]
-      .sort((a, b) => b.ts - a.ts)
-      .slice(0, 5)
-      .map((s) => `  • ${s.date} — ${s.lessonTitle} (${s.minutes} min)`)
-      .join("\n");
-
-    const weekStatus =
-      week >= goal
-        ? `✅ Goal hit! (${week}/${goal})`
-        : `In progress: ${week}/${goal}`;
-
-    return `Lucas's Python Game Lab — Weekly Update
-=========================================
-Date: ${todayISO()}
-
-This week: ${weekStatus}
-Current streak: ${streak} day${streak === 1 ? "" : "s"}
-Lessons completed: ${done}${totalLessons ? " / " + totalLessons : ""}
-Total coding time: ${minutes} min
-
-Recent sessions:
-${last5 || "  (none yet)"}
-
-Keep it up, Lucas! 🎮
-`;
-  }
-
-  return {
-    load,
-    save,
-    todayISO,
-    startSession,
-    completeLesson,
-    logPractice,
-    sessionsThisWeek,
-    streakDays,
-    totalMinutes,
-    lessonsCompleted,
-    settings,
-    saveSettings,
-    reset,
-    buildSummary,
-    startOfWeek,
-  };
-})();
+export const getCode = (lessonId) => state.code[lessonId]?.text;
+export const getState = () => state;
+export const getGoal = () => settings.weeklyGoal;
+export const getMode = () => mode;
