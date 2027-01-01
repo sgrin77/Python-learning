@@ -3,17 +3,21 @@
 //   sessions:  [{ date: "YYYY-MM-DD", lessonId, minutes, ts }]  one per lesson per day
 //   completed: { [lessonId]: ts }
 //   code:      { [lessonId]: { text, ts } }
+//   tests:     { [testId]: [{ ts, score, total }] }  every attempt
 //   resetAt:   ts of the last parent reset
 // }
+
+import { UNITS, isPass, lessonsDone, passed, points, rank } from "./tests.js";
 
 export const KIDS = { lucas: "Lucas", ethan: "Ethan" };
 
 const MAX_CODE = 20_000;
 const MAX_SESSIONS = 5_000;
+const MAX_ATTEMPTS = 200;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const LESSON_ID = /^[a-z][a-z0-9-]{0,39}$/;
 
-export const emptyState = () => ({ sessions: [], completed: {}, code: {}, resetAt: 0 });
+export const emptyState = () => ({ sessions: [], completed: {}, code: {}, tests: {}, resetAt: 0 });
 
 const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 const entries = (o) => (o && typeof o === "object" ? Object.entries(o) : []);
@@ -40,6 +44,13 @@ export function cleanState(raw) {
     if (LESSON_ID.test(id) && c && typeof c.text === "string") {
       state.code[id] = { text: c.text.slice(0, MAX_CODE), ts: num(c.ts) };
     }
+  }
+  for (const [id, attempts] of entries(raw.tests)) {
+    if (!LESSON_ID.test(id) || !Array.isArray(attempts)) continue;
+    state.tests[id] = attempts
+      .filter((t) => t && num(t.ts) && num(t.total) && t.score >= 0 && t.score <= t.total)
+      .slice(-MAX_ATTEMPTS)
+      .map(({ ts, score, total }) => ({ ts, score, total }));
   }
   return state;
 }
@@ -72,6 +83,11 @@ export function mergeStates(a, b) {
     for (const [id, c] of Object.entries(src.code)) {
       const prev = out.code[id];
       if (!prev || c.ts > prev.ts || (c.ts === prev.ts && c.text > prev.text)) out.code[id] = c;
+    }
+    for (const [id, attempts] of Object.entries(src.tests)) {
+      const all = new Map((out.tests[id] ?? []).map((t) => [t.ts, t]));
+      for (const t of attempts) if (t.ts > resetAt) all.set(t.ts, t);
+      if (all.size) out.tests[id] = [...all.values()].sort((x, y) => x.ts - y.ts);
     }
   }
   return out;
@@ -130,13 +146,19 @@ export function buildSummary({ name, state, goal, lessons, monday, today = dateK
   const sunday = addDays(monday, 6);
   const week = state.sessions.filter((s) => s.date >= monday && s.date <= sunday);
   const days = daysInWeek(state, monday);
-  const title = (id) => lessons.find((l) => l.id === id)?.title ?? id;
+  const title = (id) => [...lessons, ...UNITS].find((l) => l.id === id)?.title ?? id;
   const lines = week.map(
     (s) =>
       `  - ${s.date}: ${title(s.lessonId)} (${Math.max(1, Math.round(s.minutes))} min)` +
       (state.completed[s.lessonId] ? " [lesson finished]" : "")
   );
   const weeks = goalWeeks(state, goal, today);
+  const results = UNITS.flatMap((u) =>
+    (state.tests[u.id] ?? [])
+      .map((t) => ({ ...t, date: dateKey(new Date(t.ts)) }))
+      .filter((t) => t.date >= monday && t.date <= sunday)
+      .map((t) => `  - ${t.date}: ${u.title}: ${t.score}/${t.total} ${isPass(t) ? "passed" : "not yet"}`)
+  );
   const status =
     days >= goal
       ? `Goal reached: ${days} of ${goal} days`
@@ -148,7 +170,12 @@ export function buildSummary({ name, state, goal, lessons, monday, today = dateK
     status,
     `Time coding this week: ${totalMinutes(week)} min`,
     `Weeks in a row on goal: ${weeks}`,
-    `Lessons finished: ${Object.keys(state.completed).length} of ${lessons.length}`,
+    `Rank: ${rank(points(state)).name} (${points(state)} points)`,
+    `Tests passed: ${UNITS.filter((u) => passed(state, u)).length} of ${UNITS.length}`,
+    `Lessons finished: ${lessonsDone(state, lessons)} of ${lessons.length}`,
+    ``,
+    `Test results this week:`,
+    ...(results.length ? results : ["  No tests this week."]),
     ``,
     `What ${name} worked on:`,
     ...(lines.length ? lines : ["  Nothing recorded this week."]),

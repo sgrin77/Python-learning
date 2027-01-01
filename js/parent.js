@@ -2,6 +2,7 @@ import { LESSONS } from "./lessons.js";
 import {
   KIDS, buildSummary, cleanState, dateKey, daysInWeek, goalWeeks, totalMinutes, weekStart,
 } from "./progress.js";
+import { UNITS, lessonsDone, passed, points, rank } from "./tests.js";
 import { renderCalendar } from "./calendar.js";
 import { post } from "./api.js";
 
@@ -25,7 +26,8 @@ function renderProgress() {
   $("week-status").textContent =
     days >= goal ? `🎉 ${name} hit the weekly goal!` : `${goal - days} more to reach the goal.`;
   $("goal-weeks").textContent = goalWeeks(state, goal);
-  $("lessons-done").textContent = Object.keys(state.completed).length;
+  $("rank").textContent = `${rank(points(state)).name} (${points(state)} points)`;
+  $("lessons-done").textContent = lessonsDone(state, LESSONS);
   $("lessons-total").textContent = LESSONS.length;
   $("total-time").textContent = totalMinutes(sessions);
   $("last-session").textContent = sessions.at(-1)?.date ?? "none yet";
@@ -34,8 +36,20 @@ function renderProgress() {
   $("session-log").replaceChildren(
     ...[...sessions].reverse().map((s) => {
       const row = document.createElement("tr");
-      const title = LESSONS.find((l) => l.id === s.lessonId)?.title ?? s.lessonId;
+      const title = [...LESSONS, ...UNITS].find((l) => l.id === s.lessonId)?.title ?? s.lessonId;
       for (const text of [s.date, title, `${Math.max(1, Math.round(s.minutes))} min`]) {
+        row.insertCell().textContent = text;
+      }
+      return row;
+    })
+  );
+  $("test-log").replaceChildren(
+    ...UNITS.map((unit) => {
+      const attempts = state.tests[unit.id] ?? [];
+      const row = document.createElement("tr");
+      const best = Math.max(0, ...attempts.map((t) => Math.round((t.score / t.total) * 100)));
+      const status = passed(state, unit) ? "✅ Passed" : attempts.length ? "Not yet" : "Not taken";
+      for (const text of [unit.title, status, attempts.length ? `${best}%` : "", attempts.length || ""]) {
         row.insertCell().textContent = text;
       }
       return row;

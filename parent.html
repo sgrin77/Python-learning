@@ -35,11 +35,21 @@
       <section class="card">
         <h2>Overall</h2>
         <ul class="stat-list">
+          <li>Rank: <strong id="rank"></strong></li>
           <li>Weeks in a row on goal: <strong id="goal-weeks">0</strong></li>
           <li>Lessons finished: <strong><span id="lessons-done">0</span> / <span id="lessons-total">0</span></strong></li>
           <li>Total coding time: <strong><span id="total-time">0</span> min</strong></li>
           <li>Last session: <strong id="last-session"></strong></li>
         </ul>
+      </section>
+
+      <section class="card">
+        <h2>Tests</h2>
+        <p class="muted">Each test needs more than 90% (11 of 12) to unlock the next lessons.</p>
+        <table class="log-table">
+          <thead><tr><th>Test</th><th>Result</th><th>Best</th><th>Tries</th></tr></thead>
+          <tbody id="test-log"></tbody>
+        </table>
       </section>
 
       <section class="card">

@@ -19,6 +19,7 @@
       <a id="nav-parent" class="nav-btn" href="parent.html" hidden>Parent dashboard</a>
     </nav>
     <small id="save-status" role="status"></small>
+    <div class="streak"><span id="points-badge">⭐ 0</span></div>
     <div class="streak"><span id="week-badge">0/3</span><small>days this week</small></div>
     <button id="btn-logout" hidden>Log out</button>
   </header>
@@ -55,12 +56,15 @@
               <span>Game Window</span>
             </div>
             <canvas id="game-canvas" width="400" height="300"></canvas>
+            <div id="keys-wrap"></div>
           </div>
         </div>
 
+        <section id="mission" class="quiz card"></section>
+
         <div class="lesson-footer">
           <button id="btn-prev">◀ Previous</button>
-          <button id="btn-complete" class="primary">I finished this lesson! ✓</button>
+          <button id="btn-complete" class="primary">Next up ▶</button>
           <button id="btn-next">Next ▶</button>
         </div>
       </section>
@@ -79,6 +83,11 @@
         <div class="card">
           <h3>Weeks in a row on goal</h3>
           <p class="big-stat">🔥 <span id="goal-weeks">0</span></p>
+        </div>
+        <div class="card">
+          <h3>Rank</h3>
+          <p class="big-stat" id="rank"></p>
+          <p id="rank-next"></p>
         </div>
         <div class="card">
           <h3>Lessons done</h3>
@@ -102,6 +111,8 @@
       </div>
     </section>
   </main>
+
+  <div id="toast" role="status"></div>
 
   <footer class="bottombar">
     <small>Made with ❤️. Tip: run code often and don't be afraid of red errors — they're how we learn!</small>

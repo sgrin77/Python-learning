@@ -155,6 +155,12 @@ export function completeLesson() {
   logPractice();
 }
 
+export function logTest(testId, { score, total }) {
+  if (mode === "preview") return;
+  (state.tests[testId] ??= []).push({ ts: Date.now(), score, total });
+  logPractice();
+}
+
 export function saveCode(lessonId, text) {
   if (mode === "preview" || getCode(lessonId) === text) return;
   state.code[lessonId] = { text, ts: Date.now() };
@@ -165,7 +171,12 @@ export const getCode = (lessonId) => state.code[lessonId]?.text;
 export const getState = () => state;
 export const getGoal = () => goal;
 export const getUser = () => user;
+export const getMode = () => mode;
 export const forgetUser = () => localStorage.removeItem(LAST_USER);
 
+export const getLastQuestions = (testId) =>
+  JSON.parse(localStorage.getItem(storageKey(`seen-${testId}`)) ?? "[]");
+export const setLastQuestions = (testId, keys) =>
+  localStorage.setItem(storageKey(`seen-${testId}`), JSON.stringify(keys));
 export const getLastLesson = () => localStorage.getItem(storageKey("lesson"));
 export const setLastLesson = (id) => localStorage.setItem(storageKey("lesson"), id);

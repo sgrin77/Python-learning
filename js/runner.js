@@ -1,4 +1,6 @@
-// Runs Lucas's Python in the browser with Pyodide.
+import { GRADER } from "./grader.js";
+
+// Runs the child's Python in the browser with Pyodide.
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/";
 
 const SETUP = `
@@ -54,41 +56,100 @@ def _input(msg=""):
 def _animate(draw_frame, frames=60, fps=30):
     _animations.append((draw_frame, frames, fps))
 
+def _play(draw_frame, fps=30):
+    _animations.append((draw_frame, None, fps))
+
+_game_over = False
+
+def _stop_game():
+    global _game_over
+    _game_over = True
+
 builtins.input = _input
 builtins.animate = _animate
+builtins.play = _play
+builtins.stop_game = _stop_game
+builtins.key_down = lambda name: _js.key_down(str(name).lower())
 builtins.canvas = _Canvas()
 
-async def _run(source):
-    _animations.clear()
-    scope = {"__name__": "__main__"}
+def _draw_world(robot, step):
+    x, y, way, items = step
+    rows = robot._rows
+    size = min(400 // len(rows[0]), 300 // len(rows))
+    half = size / 2
+    canvas.clear("#0a0d20")
+    for cy, row in enumerate(rows):
+        for cx, cell in enumerate(row):
+            left, top = cx * size, cy * size
+            canvas.rect(left + 1, top + 1, size - 2, size - 2, "#4a4f86" if cell == "#" else "#1a1e3a")
+            if cell == "G":
+                canvas.rect(left + size * .2, top + size * .2, size * .6, size * .6, "#3ddc97")
+            if (cx, cy) in items:
+                canvas.circle(left + half, top + half, size * .18, "#ffd166")
+    mx, my = x * size + half, y * size + half
+    dx, dy = robot._WAYS[way]
+    canvas.circle(mx, my, size * .38, "#00d4ff")
+    a, b = size * .32, size * .2
+    canvas.triangle(mx + dx * a, my + dy * a, mx - dy * b, my + dx * b, mx + dy * b, my - dx * b, "#0a0d20")
+
+async def _show_robot(robot):
+    delay = min(.25, 12 / len(robot._steps))
+    for step in robot._steps:
+        if _js.stopped():
+            return
+        _draw_world(robot, step)
+        await asyncio.sleep(delay)
+
+def _traced(call):
+    _restart_clock()
+    sys.settrace(_watch)
     try:
-        code = compile(source, "code.py", "exec")
-        _restart_clock()
-        sys.settrace(_watch)
-        try:
-            exec(code, scope)
-        finally:
-            sys.settrace(None)
-        for draw_frame, frames, fps in _animations:
-            for t in range(frames):
-                if _js.stopped():
-                    return
-                _restart_clock()
-                sys.settrace(_watch)
-                try:
-                    draw_frame(t)
-                finally:
-                    sys.settrace(None)
-                await asyncio.sleep(1 / max(1, fps))
-    except StopProgram as stop:
-        print(f"\\n🛑 {stop}")
-    except SystemExit:
-        pass
-    except BaseException as err:
+        call()
+    finally:
+        sys.settrace(None)
+
+def _report(err):
+    if isinstance(err, StopProgram):
+        print(f"\\n🛑 {err}")
+    elif isinstance(err, RobotCrash):
+        print(f"\\n💥 {err}")
+    elif not isinstance(err, SystemExit):
         tb = err.__traceback__
         while tb and tb.tb_frame.f_code.co_filename != "code.py":
             tb = tb.tb_next
         print("\\n❌ " + "".join(traceback.format_exception(type(err), err, tb)).rstrip())
+
+async def _run(source, world_json):
+    global _game_over
+    _game_over = False
+    _animations.clear()
+    scope = {"__name__": "__main__"}
+    robot = _Robot(json.loads(world_json)) if world_json else None
+    if robot:
+        scope["robot"] = robot
+    problem = None
+    try:
+        code = compile(source, "code.py", "exec")
+        _traced(lambda: exec(code, scope))
+    except BaseException as err:
+        problem = err
+    if robot:
+        await _show_robot(robot)
+        if not problem and not _js.stopped() and robot.at_goal():
+            print("🏁 The robot reached the goal!")
+    if problem:
+        return _report(problem)
+    try:
+        for draw_frame, frames, fps in _animations:
+            t = 0
+            while frames is None or t < frames:
+                if _js.stopped() or _game_over:
+                    return
+                _traced(lambda: draw_frame(t))
+                await asyncio.sleep(1 / max(1, fps))
+                t += 1
+    except BaseException as err:
+        _report(err)
 `;
 
 const draw = {
@@ -137,6 +198,9 @@ let ctx = null;
 let lines = [];
 let shownInPrompt = 0;
 let stopRequested = false;
+let playing = false;
+let active = Promise.resolve();
+const keys = new Set();
 
 function print(text) {
   lines.push(text);
@@ -157,6 +221,7 @@ const bridge = {
   },
   line_count: () => lines.length,
   stopped: () => stopRequested,
+  key_down: (name) => keys.has(name),
 };
 
 function addScript(src) {
@@ -181,8 +246,8 @@ export function ensureReady() {
       stderr: print,
     });
     pyodide.registerJsModule("game_bridge", bridge);
-    pyodide.runPython(SETUP);
-    return pyodide.globals.get("_run");
+    pyodide.runPython(GRADER + SETUP);
+    return { run: pyodide.globals.get("_run"), grade: pyodide.globals.get("_grade") };
   })().catch((err) => {
     loading = null;
     throw err;
@@ -190,14 +255,23 @@ export function ensureReady() {
   return loading;
 }
 
-export async function run(code, { output, canvas }) {
+// Starting a program stops the one before it, so two never share the canvas.
+export async function run(code, { output, canvas, world }) {
+  stopRequested = true;
+  await active;
+  const program = start(code, { output, canvas, world });
+  active = program.catch(() => {});
+  return program;
+}
+
+async function start(code, { output, canvas, world }) {
   outputEl = output;
   ctx = canvas?.getContext("2d") ?? null;
   if (ctx) draw.clear(ctx, "white");
   output.textContent = "⏳ Getting Python ready…";
-  let runPython;
+  let python;
   try {
-    runPython = await ensureReady();
+    python = await ensureReady();
   } catch {
     output.textContent = "Python couldn't download. Check the internet connection, then press Run again.";
     return false;
@@ -206,8 +280,39 @@ export async function run(code, { output, canvas }) {
   lines = [];
   shownInPrompt = 0;
   stopRequested = false;
-  await runPython(code);
+  // Arrow keys and space belong to the game, not to the button that was just pressed.
+  if (ctx) document.activeElement?.blur();
+  playing = Boolean(ctx);
+  try {
+    await python.run(code, world ? JSON.stringify(world) : "");
+  } finally {
+    playing = false;
+    keys.clear();
+  }
   return true;
 }
 
+// Returns "" if the code passes every check, otherwise a message about what's wrong.
+export async function grade(code, { cases, must, mustHint, maxLines }) {
+  const python = await ensureReady();
+  stopRequested = true;
+  await active;
+  lines = [];
+  return python.grade(code, JSON.stringify({ cases, must, mustHint, maxLines }));
+}
+
 export const stop = () => (stopRequested = true);
+
+const KEY_NAMES = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space" };
+const keyName = (key) => KEY_NAMES[key] ?? key.toLowerCase();
+
+export const pressKey = (name) => keys.add(name);
+export const releaseKey = (name) => keys.delete(name);
+
+addEventListener("keydown", (e) => {
+  if (!playing || e.target.matches("textarea, input") || e.ctrlKey || e.metaKey) return;
+  if (e.key in KEY_NAMES) e.preventDefault();
+  keys.add(keyName(e.key));
+});
+addEventListener("keyup", (e) => keys.delete(keyName(e.key)));
+addEventListener("blur", () => keys.clear());

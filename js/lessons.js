@@ -1,3 +1,7 @@
+import { LESSONS_2 } from "./lessons2.js";
+import { LESSONS_3 } from "./lessons3.js";
+import { MISSIONS } from "./missions.js";
+
 // Lessons for Lucas — game-focused, ordered from easy to harder.
 // Each lesson:
 //   id: stable string id (used for progress tracking)
@@ -8,7 +12,7 @@
 //   hint: optional hint shown in lesson body
 //   challenge: extra "try it" idea
 //   showCanvas: true if the lesson uses the game canvas
-export const LESSONS = [
+const LEVEL_1 = [
   {
     id: "hello",
     title: "Hello, Game World",
@@ -358,34 +362,37 @@ def draw_frame(t):
 
 animate(draw_frame, frames=300)`,
     challenge: "Add a second ball with different colors and speeds. Make one bigger."
-  },
-  {
-    id: "next",
-    title: "What's Next?",
-    emoji: "🚀",
-    body: `
-      <h2>🚀 Lesson 15 — What's Next?</h2>
-      <p>You're now coding real Python! Here's what to learn next on your way to making full video games:</p>
-      <ul>
-        <li><strong>Pygame</strong> — the most popular Python game library. Install Python on your computer and try <a href="https://www.pygame.org/news" target="_blank" rel="noopener">pygame.org</a>.</li>
-        <li><strong>Pygame Zero</strong> — a beginner-friendly version of pygame.</li>
-        <li><strong>Replit</strong> — code Python in your browser with more features.</li>
-        <li><strong>Project ideas:</strong> Pong, Snake, Flappy Bird clone, a platformer.</li>
-      </ul>
-      <p>Keep coding 3 times a week and you'll be making real games before you know it. Proud of you!</p>
-      <p>For this lesson, write the code for a game <em>you</em> want to make. It doesn't have to work — just describe it in code with comments and <code>print()</code> statements.</p>
-    `,
-    starter: `# My dream game by Lucas
-print("=== MY GAME ===")
-print()
-# Describe your game idea here, line by line.
-# Use print() statements or comments. Have fun!
-
-print("Title: ???")
-print("You play as: ???")
-print("The goal is: ???")
-print("Cool features: ???")
-`,
-    challenge: "Show this to your parent and tell them the game idea out loud."
   }
 ];
+
+const LAST = {
+  id: "next",
+  title: "Your Dream Project",
+  emoji: "🚀",
+  body: `
+    <h2>🚀 Your Dream Project</h2>
+    <p>You can write games and program robots. Now the ideas are yours.</p>
+    <ul>
+      <li><strong>Make a full game:</strong> use <code>canvas</code>, <code>key_down</code> and <code>play</code> right here, or install Python and try <a href="https://www.pygame.org" target="_blank" rel="noopener">Pygame</a>.</li>
+      <li><strong>Move to a real robot:</strong> many kits run Python. The same ideas work there: move, sense, decide, repeat.</li>
+    </ul>
+    <p>Plan your project in the editor first. What is the goal? What can the player or robot do? What makes it hard? Then build the smallest version that works.</p>
+  `,
+  challenge: "Show someone your project and ask what they would add.",
+  showCanvas: true,
+  keys: true,
+  starter: `# My dream project by Lucas
+
+player = {"x": 200, "y": 150}
+
+def draw_frame(t):
+    canvas.clear("black")
+    canvas.circle(player["x"], player["y"], 15, "orange")
+
+play(draw_frame)`,
+};
+
+export const LESSONS = [...LEVEL_1, ...LESSONS_2, ...LESSONS_3, LAST].map((lesson) => ({
+  ...lesson,
+  mission: MISSIONS[lesson.id],
+}));

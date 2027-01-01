@@ -3,7 +3,13 @@
 A website where Lucas and Ethan learn Python by making small games. Python runs in the
 browser with [Pyodide](https://pyodide.org), so there is nothing to install.
 
-- 15 lessons, from `print()` to an animated bouncing ball
+- 30 lessons in three levels: Python basics, real games (Pong, Snake, a platformer)
+  and a simulated robot that senses walls and solves mazes
+- Every lesson ends with a mission: code the child writes and the app checks
+- A test after every 3 or 4 lessons. The next lessons stay locked until the score is
+  above 90% (11 of 12)
+- Ethan starts with a placement test; passing a section skips its lessons
+- Points and ranks for missions and tests
 - Separate logins: `lucas` and `ethan` open their own lessons, `parent` opens the
   dashboard
 - Progress and code follow each child to any device
@@ -29,7 +35,7 @@ Forgot the parent password? Change `SETUP_CODE` in Netlify, redeploy, and open
 
 ## How tracking works
 
-- A day counts once the child runs code on it. The default goal is 3 days a week,
+- A day counts once the child runs code, finishes a mission or takes a test. The default goal is 3 days a week,
   set separately for each child.
 - Weeks run Monday to Sunday.
 - Coding time only counts while the page is open and being used.
@@ -39,13 +45,18 @@ Forgot the parent password? Change `SETUP_CODE` in Netlify, redeploy, and open
 
 ```bash
 npm install
-npm test                             # progress rules
+npm test                             # progress rules and every question (needs python3)
 SETUP_CODE=test npx netlify-cli dev  # the whole app, with local storage
 ```
 
 ```
 index.html, parent.html, login.html   Pages
-js/lessons.js      Lesson content
+js/lessons*.js     Lesson content, one file per level
+js/missions.js     The checked task for each lesson
+js/units*.js       Test questions, one file per level
+js/tests.js        Who takes which tests, locking, placement, points
+js/grader.js       Checks code answers; also the robot simulator
+js/quiz.js         Test and mission screens
 js/runner.js       Runs Python, drawing and animation
 js/tracker.js      Records and syncs progress
 js/progress.js     Progress rules shared by browser and server
@@ -73,19 +84,15 @@ kids) or `CARDS` (whole family) at the top of the script in
 
 ## Adding more lessons
 
-Open `js/lessons.js` and append a new object to the `LESSONS` array:
+1. Add the lesson to the right `js/lessons*.js` file. Set `showCanvas` if it draws,
+   `keys` if it uses the keyboard, and `world` for a robot map.
+2. Add its mission to `js/missions.js`, and a model answer to `test/solutions.js`.
+3. Add its id to a test in `js/units*.js`, with a few questions about it.
+4. Run `npm test`. It checks the questions against real Python and the model answers
+   against the checker.
 
-```js
-{
-  id: "unique-string",
-  title: "Lesson Title",
-  emoji: "🚀",
-  body: `<h2>Lesson body in HTML</h2><p>...</p>`,
-  starter: `# starter code\nprint("hi")`,
-  challenge: "Optional bonus challenge text.",
-  showCanvas: false  // true if the lesson uses the game canvas
-}
-```
+To change who takes the placement test or gets the harder questions, edit `PLANS` in
+`js/tests.js`.
 
 ## Privacy
 

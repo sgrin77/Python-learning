@@ -112,8 +112,9 @@ main {
   top: 80px;
 }
 .lesson-list h2 { margin-top: 0; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
-.lesson-list ol { list-style: none; padding: 0; margin: 0; counter-reset: lesson; }
-.lesson-list li { counter-increment: lesson; }
+.lesson-list ol { list-style: none; padding: 0; margin: 0; }
+.lesson-list .test { border-bottom: 1px solid var(--border); margin-bottom: 0.4rem; }
+.lesson-list .test .lesson-number { visibility: hidden; }
 .lesson-list button {
   display: flex;
   align-items: center;
@@ -129,8 +130,7 @@ main {
   font-size: 0.9rem;
   margin-bottom: 0.15rem;
 }
-.lesson-list button::before {
-  content: counter(lesson);
+.lesson-list .lesson-number {
   background: var(--panel-2);
   color: var(--muted);
   width: 1.5rem;
@@ -147,7 +147,7 @@ main {
   background: var(--panel-2);
   border-color: var(--accent);
 }
-.lesson-list .completed button::before { background: var(--good); color: #052; }
+.lesson-list .completed .lesson-number { background: var(--good); color: #052; }
 .lesson-list .lesson-emoji { font-size: 1.1rem; }
 .lesson-list .lesson-title { flex: 1; }
 .lesson-list .lesson-check { color: var(--good); font-weight: 700; }
@@ -374,6 +374,43 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); }
   font-size: 0.85rem;
   border-top: 1px solid var(--border);
   margin-top: 2rem;
+}
+
+.quiz fieldset { border: 1px solid var(--border); border-radius: 0.5rem; margin: 0 0 1rem; padding: 1rem; min-width: 0; }
+.quiz legend { font-weight: 600; padding: 0 0.4rem; }
+.quiz .choice { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem; border-radius: 0.4rem; cursor: pointer; }
+.quiz .choice:hover { background: var(--panel-2); }
+.quiz .choice span { white-space: pre-wrap; font-family: "Fira Code", Consolas, monospace; }
+.quiz .code-answer { display: block; width: 100%; background: var(--code-bg); color: var(--text); border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.75rem; margin-bottom: 0.5rem; font: 14px/1.5 "Fira Code", Consolas, monospace; }
+.quiz .code-output { white-space: pre-wrap; max-height: 200px; overflow: auto; }
+.quiz canvas { max-width: 100%; background: #fff; }
+
+.task { white-space: pre-line; }
+.code-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+.code-controls select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 0.4rem; padding: 0 0.5rem; font: inherit; }
+.quiz .code-output { background: #06081a; border-radius: 0.4rem; padding: 0.75rem; margin: 0 0 0.5rem; font-size: 13px; }
+#mission { margin: 0; border-color: var(--accent); }
+#mission h2 { margin-top: 0; }
+.mission-message { white-space: pre-wrap; min-height: 1.5em; margin: 0.5rem 0; }
+.mission-message.passed { color: var(--good); font-weight: 700; }
+.mission-message.not-yet { color: var(--warn); }
+.hints:empty { display: none; }
+.lesson-list .level { color: var(--accent-2); font-weight: 700; font-size: 0.85rem; padding: 0.75rem 0.6rem 0.35rem; }
+
+.touch-keys { display: none; gap: 0.5rem; justify-content: center; margin-top: 0.5rem; }
+.touch-keys button { min-width: 3rem; min-height: 3rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (pointer: coarse) { .touch-keys { display: flex; } }
+
+#toast {
+  position: fixed; bottom: 1.5rem; width: max-content; max-width: 90vw; left: 50%; transform: translate(-50%, 0) scale(0.8);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b1230;
+  font-size: 1.4rem; font-weight: 700; text-align: center; white-space: pre-line;
+  padding: 1rem 2rem; border-radius: 1rem; opacity: 0; pointer-events: none; z-index: 20;
+}
+#toast.show { animation: toast 2.6s ease-out; }
+@keyframes toast {
+  12%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -2rem) scale(1); }
 }
 
 #save-status { color: var(--muted); }
