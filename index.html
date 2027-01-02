@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Python Game Lab</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🎮</span>
+      <h1 id="title">Python Game Lab</h1>
+    </div>
+    <nav class="topnav">
+      <button id="nav-learn" class="nav-btn active">Learn</button>
+      <button id="nav-progress" class="nav-btn">My Progress</button>
+      <a id="nav-parent" class="nav-btn" href="parent.html" hidden>Parent dashboard</a>
+    </nav>
+    <small id="save-status" role="status"></small>
+    <div class="streak"><span id="points-badge">⭐ 0</span></div>
+    <div class="streak"><span id="week-badge">0/3</span><small>days this week</small></div>
+    <button id="btn-logout" hidden>Log out</button>
+  </header>
+
+  <main>
+    <!-- LEARN VIEW -->
+    <section id="view-learn" class="view active">
+      <aside class="lesson-list">
+        <h2>Lessons</h2>
+        <ol id="lesson-index"></ol>
+      </aside>
+
+      <section class="lesson-pane">
+        <article id="lesson-content">
+          <h2>Loading lesson…</h2>
+        </article>
+
+        <div class="editor-wrap">
+          <div class="editor-header">
+            <span>code.py</span>
+            <div class="editor-buttons">
+              <button id="btn-reset" title="Reset starter code">↺ Reset</button>
+              <button id="btn-run" class="primary">▶ Run</button>
+            </div>
+          </div>
+          <textarea id="editor" spellcheck="false" autocomplete="off"></textarea>
+          <div class="output-header">
+            <span>Output</span>
+            <button id="btn-clear" title="Clear output">Clear</button>
+          </div>
+          <pre id="output" aria-live="polite">Click "Run" to try your code!</pre>
+          <div id="canvas-wrap" hidden>
+            <div class="output-header">
+              <span>Game Window</span>
+            </div>
+            <canvas id="game-canvas" width="400" height="300"></canvas>
+            <div id="keys-wrap"></div>
+          </div>
+        </div>
+
+        <section id="mission" class="quiz card"></section>
+
+        <div class="lesson-footer">
+          <button id="btn-prev">◀ Previous</button>
+          <button id="btn-complete" class="primary">Next up ▶</button>
+          <button id="btn-next">Next ▶</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- PROGRESS VIEW -->
+    <section id="view-progress" class="view">
+      <h2>My Progress 🚀</h2>
+      <div class="progress-grid">
+        <div class="card">
+          <h3>This week</h3>
+          <p class="big-stat"><span id="days-this-week">0</span> / <span id="goal">3</span> days</p>
+          <div class="progress-bar"><div id="week-bar" class="progress-fill"></div></div>
+          <p id="week-message"></p>
+        </div>
+        <div class="card">
+          <h3>Weeks in a row on goal</h3>
+          <p class="big-stat">🔥 <span id="goal-weeks">0</span></p>
+        </div>
+        <div class="card">
+          <h3>Rank</h3>
+          <p class="big-stat" id="rank"></p>
+          <p id="rank-next"></p>
+        </div>
+        <div class="card">
+          <h3>Lessons done</h3>
+          <p class="big-stat"><span id="lessons-done">0</span> / <span id="lessons-total">0</span></p>
+        </div>
+        <div class="card">
+          <h3>Total coding time</h3>
+          <p class="big-stat"><span id="total-time">0</span> min</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Last 8 weeks</h3>
+        <div id="calendar"></div>
+        <p class="legend"><span class="dot dot-goal"></span> Days you coded</p>
+      </div>
+
+      <div class="card">
+        <h3>Recent sessions</h3>
+        <ul id="session-log"></ul>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" role="status"></div>
+
+  <footer class="bottombar">
+    <small>Made with ❤️. Tip: run code often and don't be afraid of red errors — they're how we learn!</small>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parent dashboard · Python Game Lab</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="js/parent.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">📊</span><h1>Parent dashboard</h1></div>
+    <nav class="topnav"><a id="see-lessons" class="nav-btn" href="index.html">See the lessons</a></nav>
+    <button id="btn-logout">Log out</button>
+  </header>
+
+  <main class="parent-main form-page">
+    <p id="load-error" class="error" hidden>
+      The dashboard needs the Netlify version of this site. If you're already on it, reload to try again.
+    </p>
+
+    <div id="dashboard" hidden>
+      <nav id="kid-tabs" class="row" aria-label="Choose a child">
+        <button class="nav-btn" data-kid="lucas">Lucas</button>
+        <button class="nav-btn" data-kid="ethan">Ethan</button>
+      </nav>
+
+      <section class="card">
+        <h2><span class="kid-name"></span>'s week</h2>
+        <p class="big-stat"><span id="days-this-week">0</span> / <span id="goal-display">3</span> days</p>
+        <div class="progress-bar"><div id="week-bar" class="progress-fill"></div></div>
+        <p id="week-status"></p>
+      </section>
+
+      <section class="card">
+        <h2>Overall</h2>
+        <ul class="stat-list">
+          <li>Rank: <strong id="rank"></strong></li>
+          <li>Weeks in a row on goal: <strong id="goal-weeks">0</strong></li>
+          <li>Lessons finished: <strong><span id="lessons-done">0</span> / <span id="lessons-total">0</span></strong></li>
+          <li>Total coding time: <strong><span id="total-time">0</span> min</strong></li>
+          <li>Last session: <strong id="last-session"></strong></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Tests</h2>
+        <p class="muted">Each test needs more than 90% (11 of 12) to unlock the next lessons.</p>
+        <table class="log-table">
+          <thead><tr><th>Test</th><th>Result</th><th>Best</th><th>Tries</th></tr></thead>
+          <tbody id="test-log"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Last 12 weeks</h2>
+        <div id="calendar"></div>
+      </section>
+
+      <section class="card">
+        <h2>Session log</h2>
+        <table class="log-table">
+          <thead><tr><th>Date</th><th>Lesson</th><th>Time</th></tr></thead>
+          <tbody id="session-log"></tbody>
+        </table>
+        <p id="log-empty" class="muted">No sessions yet.</p>
+      </section>
+
+      <form id="settings-form" class="card">
+        <h2>Goals and weekly email</h2>
+        <p id="email-status"></p>
+        <label>Lucas: days of coding per week
+          <input id="goal-lucas" type="number" min="1" max="7" required />
+        </label>
+        <label>Ethan: days of coding per week
+          <input id="goal-ethan" type="number" min="1" max="7" required />
+        </label>
+        <label>Your email address
+          <input id="parent-email" type="email" autocomplete="email" />
+        </label>
+        <label>Resend key (leave blank to keep the saved one)
+          <input id="resend-key" type="password" autocomplete="off" placeholder="re_…" />
+        </label>
+        <p class="muted">
+          Resend is the free service that delivers the email. Sign up at
+          <a href="https://resend.com" target="_blank" rel="noopener">resend.com</a> with the same
+          email address, choose API Keys, create one, and paste it here.
+        </p>
+        <button class="primary">Save</button>
+        <p class="form-message" role="status"></p>
+      </form>
+
+      <form id="send-form" class="card">
+        <h2>This week's update</h2>
+        <pre id="summary-preview"></pre>
+        <button id="btn-send">Email this to me now</button>
+        <p class="form-message" role="status"></p>
+      </form>
+
+      <form id="password-form" class="card">
+        <h2>Change <span class="kid-name"></span>'s password</h2>
+        <label>New password
+          <input id="kid-password" type="password" minlength="8" autocomplete="off" required />
+        </label>
+        <button>Change password</button>
+        <p class="form-message" role="status"></p>
+      </form>
+
+      <form id="reset-form" class="card danger">
+        <h2>Reset <span class="kid-name"></span>'s progress</h2>
+        <p>Erases <span class="kid-name"></span>'s session history and finished lessons on every device.</p>
+        <button>Reset all progress</button>
+        <p class="form-message" role="status"></p>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
